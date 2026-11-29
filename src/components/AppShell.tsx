@@ -395,7 +395,7 @@ export function AppShell() {
                 <p className="mt-1">Open EarnEd in Chrome, tap the three-dot menu, then choose <span className="font-semibold text-ink">Install app</span> or <span className="font-semibold text-ink">Add to Home screen</span>.</p>
               </div>
             </div>
-            <Button block className="mt-4 w-full" onClick={() => setShowInstallHelp(false)}>Got it</Button>
+            <Button className="mt-4 w-full" onClick={() => setShowInstallHelp(false)}>Got it</Button>
           </div>
         </div>
       )}
