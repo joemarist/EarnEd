@@ -39,6 +39,10 @@ function workplaceColor(name: string) {
   return workplaceColors[Math.abs(hash) % workplaceColors.length];
 }
 
+function normalizeCountInput(value: string) {
+  return value.replace(/\D/g, "").replace(/^0+(?=\d)/, "");
+}
+
 function formatMoney(value: number, currency: string) {
   try {
     return new Intl.NumberFormat("en-US", {
@@ -121,13 +125,13 @@ export function DailyLogPage() {
   const [adding, setAdding] = useState(false);
   const [viewingDayLogs, setViewingDayLogs] = useState<any[] | null>(null);
   const [editingWorkplace, setEditingWorkplace] = useState<string | null>(null);
-  const [editedClasses, setEditedClasses] = useState(0);
+  const [editedClasses, setEditedClasses] = useState("0");
   const [selectedDate, setSelectedDate] = useState(() => {
     const now = new Date();
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
   });
   const [selectedWorkplace, setSelectedWorkplace] = useState("");
-  const [classCount, setClassCount] = useState(3);
+  const [classCount, setClassCount] = useState("3");
   const [remark, setRemark] = useState("");
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
@@ -135,7 +139,7 @@ export function DailyLogPage() {
     (item) => item.name === selectedWorkplace
   );
   const estimatedRate = Number(selectedWorkplaceInfo?.rate ?? 0);
-  const estimatedIncome = classCount * estimatedRate;
+  const estimatedIncome = Number(classCount || 0) * estimatedRate;
   const selectedCurrency = selectedWorkplaceInfo?.currency ?? "USD";
   const colorForWorkplace = (name: string) => {
     const workplaceIndex = allWorkplaces.findIndex((workplace) => workplace.name === name);
@@ -160,7 +164,7 @@ export function DailyLogPage() {
   }
 
   async function saveQuickAdd() {
-    if (!selectedDate || !selectedWorkplace || !Number.isInteger(classCount) || classCount < 0) {
+    if (!selectedDate || !selectedWorkplace || classCount.trim() === "" || !Number.isInteger(Number(classCount)) || Number(classCount) < 0) {
       setSaveError("Please fill in all required fields.");
       return;
     }
@@ -179,7 +183,8 @@ export function DailyLogPage() {
     }
   
     const rate = workplaceInfo.rate;
-    const income = classCount * rate;
+    const classCountValue = Number(classCount);
+    const income = classCountValue * rate;
   
     const { data: userData, error: userError } = await supabase.auth.getUser();
   
@@ -189,7 +194,7 @@ export function DailyLogPage() {
       return;
     }
 
-    if (classCount === 0) {
+    if (classCountValue === 0) {
       const { error } = await supabase
         .from("daily_logs")
         .delete()
@@ -216,7 +221,7 @@ export function DailyLogPage() {
       setAdding(false);
       setSaving(false);
       setRemark("");
-      setClassCount(3);
+      setClassCount("3");
       setSelectedWorkplace("");
       return;
     }
@@ -228,7 +233,7 @@ export function DailyLogPage() {
         log_date: selectedDate,
         workplace: selectedWorkplace,
         workplace_id: workplaceInfo.id,
-        classes: classCount,
+        classes: classCountValue,
         rate_per_class: rate,
         income,
         notes: remark.trim() || null,
@@ -246,12 +251,12 @@ export function DailyLogPage() {
     setAdding(false);
     setSaving(false);
     setRemark("");
-    setClassCount(3);
+    setClassCount("3");
     setSelectedWorkplace("");
   }
 
   async function saveEditedClasses(group: any) {
-    if (!Number.isInteger(editedClasses) || editedClasses < 0) {
+    if (editedClasses.trim() === "" || !Number.isInteger(Number(editedClasses)) || Number(editedClasses) < 0) {
       return;
     }
   
@@ -261,8 +266,9 @@ export function DailyLogPage() {
       return;
     }
     const originalLogs = group.logs;
+    const editedClassesValue = Number(editedClasses);
 
-    if (editedClasses === 0) {
+    if (editedClassesValue === 0) {
       setSaving(true);
       setSaveError("");
     
@@ -299,7 +305,7 @@ export function DailyLogPage() {
     // If the total is reduced, remove classes from later records first.
     const updatedCounts = originalLogs.map((log: any) => log.classes ?? 0);
   
-    let remaining = editedClasses;
+    let remaining = editedClassesValue;
   
     for (let i = 0; i < updatedCounts.length; i++) {
       const kept = Math.min(updatedCounts[i], remaining);
@@ -475,7 +481,7 @@ export function DailyLogPage() {
                 `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, "0")}-${String(new Date().getDate()).padStart(2, "0")}`
               );
               setSelectedWorkplace(workplaces[0]?.name ?? "");
-              setClassCount(3);
+              setClassCount("3");
               setRemark("");
               setSaveError("");
               setAdding(true);
@@ -608,7 +614,7 @@ export function DailyLogPage() {
                     } else {
                       setSelectedDate(dateKey);
                       setSelectedWorkplace(workplaces[0]?.name ?? "");
-                      setClassCount(3);
+                      setClassCount("3");
                       setRemark("");
                       setSaveError("");
                       setAdding(true);
@@ -809,7 +815,7 @@ export function DailyLogPage() {
                     type="button"
                     onClick={() => {
                       setEditingWorkplace(group.workplace);
-                      setEditedClasses(group.classes);
+                      setEditedClasses(String(group.classes));
                     }}
                     className="rounded-lg border border-line px-3 py-1 text-xs font-medium hover:bg-soft"
                   >
@@ -823,10 +829,11 @@ export function DailyLogPage() {
                   <label className="text-sm font-medium">
                     Total classes
                     <Input
-                      type="number"
-                      min="0"
+                      type="text"
+                      inputMode="numeric"
+                      pattern="[0-9]*"
                       value={editedClasses}
-                      onChange={(e) => setEditedClasses(Number(e.target.value))}
+                      onChange={(e) => setEditedClasses(normalizeCountInput(e.target.value))}
                       className="mt-1"
                     />
                   </label>
@@ -892,7 +899,7 @@ export function DailyLogPage() {
                 onClick={() => {
                   setSelectedDate(viewingDayLogs[0].log_date);
                   setSelectedWorkplace(workplaces[0]?.name ?? "");
-                  setClassCount(3);
+                  setClassCount("3");
                   setRemark("");
                   setSaveError("");
                   setViewingDayLogs(null);
@@ -946,10 +953,11 @@ export function DailyLogPage() {
                 <label className="text-sm font-semibold">
                   Number of classes
                   <Input
-                    type="number"
-                    min="0"
+                    type="text"
+                    inputMode="numeric"
+                    pattern="[0-9]*"
                     value={classCount}
-                    onChange={(e) => setClassCount(Number(e.target.value))}
+                    onChange={(e) => setClassCount(normalizeCountInput(e.target.value))}
                     className="mt-2"
                   />
                 </label>
