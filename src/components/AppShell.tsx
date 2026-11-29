@@ -67,6 +67,7 @@ export function AppShell() {
   const [userAvatar, setUserAvatar] = useState("");
   const [installPrompt, setInstallPrompt] = useState<InstallPromptEvent | null>(null);
   const [showInstallHelp, setShowInstallHelp] = useState(false);
+  const [installHelpPlatform, setInstallHelpPlatform] = useState<"ios" | "android">("android");
   const [isAppInstalled, setIsAppInstalled] = useState(() =>
     typeof window !== "undefined" && (
       window.matchMedia("(display-mode: standalone)").matches ||
@@ -140,15 +141,32 @@ export function AppShell() {
   }, []);
 
   async function handleInstallEarnEd() {
+    const isAppleMobile =
+      /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+      (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+
     if (!installPrompt) {
+      setInstallHelpPlatform(isAppleMobile ? "ios" : "android");
       setShowInstallHelp(true);
       return;
     }
 
-    await installPrompt.prompt();
-    const choice = await installPrompt.userChoice;
-    if (choice.outcome === "accepted") setIsAppInstalled(true);
-    setInstallPrompt(null);
+    try {
+      await installPrompt.prompt();
+      const choice = await installPrompt.userChoice;
+      if (choice.outcome === "accepted") {
+        setIsAppInstalled(true);
+        setInstallPrompt(null);
+        return;
+      }
+      setInstallPrompt(null);
+      setInstallHelpPlatform("android");
+      setShowInstallHelp(true);
+    } catch {
+      setInstallPrompt(null);
+      setInstallHelpPlatform(isAppleMobile ? "ios" : "android");
+      setShowInstallHelp(true);
+    }
   }
 
   useEffect(() => {
@@ -385,15 +403,18 @@ export function AppShell() {
               </div>
               <button type="button" aria-label="Close install instructions" onClick={() => setShowInstallHelp(false)} className="rounded-lg p-2 text-muted hover:bg-soft"><X size={18} /></button>
             </div>
-            <div className="mt-4 space-y-3 text-sm text-muted">
-              <div className="rounded-xl bg-soft p-3">
-                <p className="font-semibold text-ink">iPhone or iPad</p>
-                <p className="mt-1">Open EarnEd in Safari, tap the Share icon, choose <span className="font-semibold text-ink">Add to Home Screen</span>, then tap Add.</p>
-              </div>
-              <div className="rounded-xl bg-soft p-3">
-                <p className="font-semibold text-ink">Android</p>
-                <p className="mt-1">Open EarnEd in Chrome, tap the three-dot menu, then choose <span className="font-semibold text-ink">Install app</span> or <span className="font-semibold text-ink">Add to Home screen</span>.</p>
-              </div>
+            <div className="mt-4 rounded-xl bg-soft p-3 text-sm text-muted">
+              {installHelpPlatform === "ios" ? (
+                <>
+                  <p className="font-semibold text-ink">Add EarnEd using Safari</p>
+                  <p className="mt-1">Tap the Share icon in Safari, choose <span className="font-semibold text-ink">Add to Home Screen</span>, then tap Add.</p>
+                </>
+              ) : (
+                <>
+                  <p className="font-semibold text-ink">Add EarnEd using Chrome</p>
+                  <p className="mt-1">Tap the three-dot menu, then choose <span className="font-semibold text-ink">Install app</span> or <span className="font-semibold text-ink">Add to Home screen</span>.</p>
+                </>
+              )}
             </div>
             <Button className="mt-4 w-full" onClick={() => setShowInstallHelp(false)}>Got it</Button>
           </div>
