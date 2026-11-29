@@ -5,6 +5,7 @@ import {
   BriefcaseBusiness,
   CalendarDays,
   CircleDollarSign,
+  Download,
   Goal,
   HeartHandshake,
   LayoutDashboard,
@@ -31,6 +32,11 @@ const primaryNav = [
   { to: "/app/workplaces", label: "Workplaces", icon: BriefcaseBusiness },
   { to: "/app/tutorials", label: "Tutorials & Tips", icon: BookOpen },
 ];
+
+type InstallPromptEvent = Event & {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: "accepted" | "dismissed"; platform: string }>;
+};
 
 function HeaderGreeting({ timezone, firstName }: { timezone: string; firstName: string }) {
   const [now, setNow] = useState(() => new Date());
@@ -59,6 +65,14 @@ export function AppShell() {
   const [hasSession, setHasSession] = useState(false);
   const [userFirstName, setUserFirstName] = useState("User");
   const [userAvatar, setUserAvatar] = useState("");
+  const [installPrompt, setInstallPrompt] = useState<InstallPromptEvent | null>(null);
+  const [showInstallHelp, setShowInstallHelp] = useState(false);
+  const [isAppInstalled, setIsAppInstalled] = useState(() =>
+    typeof window !== "undefined" && (
+      window.matchMedia("(display-mode: standalone)").matches ||
+      (navigator as Navigator & { standalone?: boolean }).standalone === true
+    )
+  );
   const avatarRequestRef = useRef(0);
   const avatarUserIdRef = useRef<string | null>(null);
 
@@ -105,6 +119,37 @@ export function AppShell() {
       return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
     }
   })();
+
+  useEffect(() => {
+    const handleBeforeInstall = (event: Event) => {
+      event.preventDefault();
+      setInstallPrompt(event as InstallPromptEvent);
+    };
+    const handleInstalled = () => {
+      setIsAppInstalled(true);
+      setInstallPrompt(null);
+      setShowInstallHelp(false);
+    };
+
+    window.addEventListener("beforeinstallprompt", handleBeforeInstall);
+    window.addEventListener("appinstalled", handleInstalled);
+    return () => {
+      window.removeEventListener("beforeinstallprompt", handleBeforeInstall);
+      window.removeEventListener("appinstalled", handleInstalled);
+    };
+  }, []);
+
+  async function handleInstallEarnEd() {
+    if (!installPrompt) {
+      setShowInstallHelp(true);
+      return;
+    }
+
+    await installPrompt.prompt();
+    const choice = await installPrompt.userChoice;
+    if (choice.outcome === "accepted") setIsAppInstalled(true);
+    setInstallPrompt(null);
+  }
 
   useEffect(() => {
     setOpen(false);
@@ -237,6 +282,15 @@ export function AppShell() {
           ))}
         </nav>
         <div className="space-y-1 border-t border-line pt-3">
+          {!isAppInstalled && (
+            <button
+              type="button"
+              onClick={() => void handleInstallEarnEd()}
+              className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-brand-dark transition hover:bg-brand-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 dark:text-brand lg:hidden"
+            >
+              <Download size={18} /> Install EarnEd
+            </button>
+          )}
           <button type="button" onClick={() => setShowSupport(true)} className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-brand-dark transition hover:bg-brand-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 dark:text-brand">
             <HeartHandshake size={18} /> Support EarnEd (optional)
           </button>
@@ -318,6 +372,33 @@ export function AppShell() {
         </button>
       </nav>
       {showSupport && <SupportEarnEdModal onClose={() => setShowSupport(false)} />}
+      {showInstallHelp && (
+        <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/50 p-4" onMouseDown={() => setShowInstallHelp(false)}>
+          <div role="dialog" aria-modal="true" aria-labelledby="install-earned-title" className="w-full max-w-sm rounded-2xl border border-line bg-surface p-5 shadow-xl" onMouseDown={(event) => event.stopPropagation()}>
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-brand-soft text-brand-dark dark:text-brand"><Download size={21} /></span>
+                <div>
+                  <h2 id="install-earned-title" className="font-bold">Install EarnEd</h2>
+                  <p className="text-xs text-muted">Add EarnEd to your phone&apos;s home screen</p>
+                </div>
+              </div>
+              <button type="button" aria-label="Close install instructions" onClick={() => setShowInstallHelp(false)} className="rounded-lg p-2 text-muted hover:bg-soft"><X size={18} /></button>
+            </div>
+            <div className="mt-4 space-y-3 text-sm text-muted">
+              <div className="rounded-xl bg-soft p-3">
+                <p className="font-semibold text-ink">iPhone or iPad</p>
+                <p className="mt-1">Open EarnEd in Safari, tap the Share icon, choose <span className="font-semibold text-ink">Add to Home Screen</span>, then tap Add.</p>
+              </div>
+              <div className="rounded-xl bg-soft p-3">
+                <p className="font-semibold text-ink">Android</p>
+                <p className="mt-1">Open EarnEd in Chrome, tap the three-dot menu, then choose <span className="font-semibold text-ink">Install app</span> or <span className="font-semibold text-ink">Add to Home screen</span>.</p>
+              </div>
+            </div>
+            <Button block className="mt-4 w-full" onClick={() => setShowInstallHelp(false)}>Got it</Button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
