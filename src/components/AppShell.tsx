@@ -64,6 +64,10 @@ export function AppShell() {
   const [sessionChecked, setSessionChecked] = useState(false);
   const [hasSession, setHasSession] = useState(false);
   const [userFirstName, setUserFirstName] = useState("User");
+  const [requiresName, setRequiresName] = useState(false);
+  const [nameInput, setNameInput] = useState("");
+  const [nameSaving, setNameSaving] = useState(false);
+  const [nameError, setNameError] = useState("");
   const [userAvatar, setUserAvatar] = useState("");
   const [installPrompt, setInstallPrompt] = useState<InstallPromptEvent | null>(null);
   const [showInstallHelp, setShowInstallHelp] = useState(false);
@@ -211,6 +215,8 @@ export function AppShell() {
         "";
 
       setUserFirstName(fullName.split(" ")[0] || "User");
+      setNameInput(fullName);
+      setRequiresName(!fullName.trim());
       if (data.session?.user.id) {
         void loadUserAvatar(
           data.session.user.id,
@@ -237,6 +243,8 @@ export function AppShell() {
           "";
 
         setUserFirstName(fullName.split(" ")[0] || "User");
+        setNameInput(fullName);
+        setRequiresName(!fullName.trim());
         if (session?.user.id) {
           void loadUserAvatar(
             session.user.id,
@@ -263,6 +271,69 @@ export function AppShell() {
   
   if (!hasSession) {
     return <Navigate to="/login" replace />;
+  }
+
+  async function handleRequiredNameSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const fullName = nameInput.trim().replace(/\\s+/g, " ");
+    if (!fullName) {
+      setNameError("Please enter your name to continue.");
+      return;
+    }
+
+    setNameSaving(true);
+    setNameError("");
+    const { data, error } = await supabase.auth.updateUser({
+      data: { full_name: fullName, name: fullName },
+    });
+
+    if (error) {
+      setNameError(error.message || "We could not save your name. Please try again.");
+      setNameSaving(false);
+      return;
+    }
+
+    setUserFirstName(fullName.split(" ")[0] || "User");
+    setNameInput(fullName);
+    setRequiresName(false);
+    setNameSaving(false);
+  }
+
+  if (requiresName) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-canvas px-4 py-10 text-ink">
+        <div className="w-full max-w-md rounded-3xl border border-line bg-surface p-6 shadow-xl sm:p-8">
+          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-soft text-brand-dark dark:text-brand">
+            <UserRound size={26} />
+          </div>
+          <p className="mt-6 text-sm font-bold text-brand">Welcome to EarnEd</p>
+          <h1 className="mt-2 font-display text-2xl font-bold tracking-tight sm:text-3xl">Let’s get to know you</h1>
+          <p className="mt-3 text-sm leading-6 text-muted">
+            Before you get started, please tell us your name. This will be used to personalize your EarnEd experience.
+          </p>
+          <form onSubmit={handleRequiredNameSubmit} className="mt-6">
+            <label htmlFor="required-profile-name" className="text-sm font-semibold">Full name <span className="text-red-600">*</span></label>
+            <input
+              id="required-profile-name"
+              type="text"
+              autoComplete="name"
+              autoFocus
+              required
+              maxLength={100}
+              value={nameInput}
+              onChange={(event) => { setNameInput(event.target.value); setNameError(""); }}
+              placeholder="Enter your full name"
+              className="mt-2 min-h-12 w-full rounded-xl border border-line bg-canvas px-4 text-sm text-ink outline-none transition placeholder:text-muted/70 focus:border-brand focus:ring-2 focus:ring-brand/20"
+            />
+            {nameError && <p role="alert" className="mt-2 text-sm text-red-600 dark:text-red-300">{nameError}</p>}
+            <Button type="submit" className="mt-5 w-full" disabled={nameSaving || !nameInput.trim()}>
+              {nameSaving ? "Saving..." : "Continue to EarnEd"}
+            </Button>
+            <p className="mt-3 text-center text-xs text-muted">Your name is required to access your account.</p>
+          </form>
+        </div>
+      </div>
+    );
   }
 
   return (
