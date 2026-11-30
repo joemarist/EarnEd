@@ -15,7 +15,7 @@ import {
   UserRound,
   X,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { supabase } from "../lib/supabase";
 import { Navigate, NavLink, Outlet, useLocation } from "react-router";
 import { Brand } from "./Brand";
@@ -273,9 +273,9 @@ export function AppShell() {
     return <Navigate to="/login" replace />;
   }
 
-  async function handleRequiredNameSubmit(event: React.FormEvent<HTMLFormElement>) {
+  async function handleRequiredNameSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const fullName = nameInput.trim().replace(/\\s+/g, " ");
+    const fullName = nameInput.trim().replace(/\s+/g, " ");
     if (!fullName) {
       setNameError("Please enter your name to continue.");
       return;
@@ -283,7 +283,7 @@ export function AppShell() {
 
     setNameSaving(true);
     setNameError("");
-    const { data, error } = await supabase.auth.updateUser({
+    const { error } = await supabase.auth.updateUser({
       data: { full_name: fullName, name: fullName },
     });
 
