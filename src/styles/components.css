@@ -1,0 +1,57 @@
+@layer components {
+  .section-kicker {
+    margin-bottom: 0.75rem;
+    color: var(--color-brand-dark);
+    font-size: 0.75rem;
+    font-weight: 800;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+  }
+
+  .dark .section-kicker {
+    color: var(--color-brand);
+  }
+
+  .section-title {
+    font-family: var(--font-display);
+    font-size: clamp(1.875rem, 4vw, 3rem);
+    font-weight: 700;
+    letter-spacing: -0.035em;
+    line-height: 1.1;
+  }
+
+  .section-copy {
+    margin-top: 1rem;
+    color: var(--muted);
+    font-size: 1rem;
+    line-height: 1.7;
+  }
+
+  .stat-brand {
+    background: #eaf6df;
+    color: #467a26;
+  }
+
+  .stat-teal {
+    background: #e2f3ef;
+    color: #2f7d6d;
+  }
+
+  .stat-amber {
+    background: #fff2d8;
+    color: #a16207;
+  }
+
+  .stat-blue {
+    background: #e7efff;
+    color: #3264b5;
+  }
+
+  .dark .stat-brand,
+  .dark .stat-teal,
+  .dark .stat-amber,
+  .dark .stat-blue {
+    background: var(--soft);
+    color: var(--ink);
+  }
+}
