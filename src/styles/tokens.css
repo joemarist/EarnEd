@@ -1,0 +1,43 @@
+@theme {
+  --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Manrope", ui-sans-serif, system-ui, sans-serif;
+  --color-brand: #76be3f;
+  --color-brand-dark: #467a26;
+  --color-brand-soft: #eaf6df;
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-soft: var(--soft);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-deep: #18352e;
+  --shadow-card: 0 1px 2px rgb(20 46 35 / 0.03), 0 8px 28px rgb(20 46 35 / 0.035);
+}
+
+:root {
+  --canvas: #f6f8f3;
+  --surface: #ffffff;
+  --soft: #eff3eb;
+  --ink: #18231d;
+  --muted: #69756e;
+  --line: #dfe6db;
+  color-scheme: light;
+}
+
+.dark, .dark *));
+
+@theme {
+  --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Manrope", ui-sans-serif, system-ui, sans-serif;
+  --color-brand: #76be3f;
+  --color-brand-dark: #467a26;
+  --color-brand-soft: #eaf6df;
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-soft: var(--soft);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-deep: #18352e;
+  --shadow-card: 0 1px 2px rgb(20 46 35 / 0.03), 0 8px 28px rgb(20 46 35 / 0.035);
+}
