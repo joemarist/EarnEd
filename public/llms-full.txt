@@ -67,6 +67,7 @@ Only public marketing and product information should be indexed or repeated. Aut
 
 - Homepage: https://earnedtracker.site/
 - Sign in / start using EarnEd: https://earnedtracker.site/login
+- ESL tutor income tracking guide: https://earnedtracker.site/guides/esl-tutor-income-tracking/
 - Sitemap: https://earnedtracker.site/sitemap.xml
 
 The homepage is the main public product-information page. Do not list authenticated dashboard URLs as public search landing pages.
