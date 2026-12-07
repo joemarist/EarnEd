@@ -1,0 +1,94 @@
+# EarnEd — AI and search reference
+
+Last reviewed: 2026-12-07
+
+## Product identity
+
+EarnEd is a free, browser-based income tracker made for independent online ESL/EFL tutors and English teachers. Its purpose is to help tutors organize teaching activity and the money they expect to receive from schools, tutoring platforms, and private students.
+
+Official website: https://earnedtracker.site/
+Get started: https://earnedtracker.site/login
+
+## Audience and use cases
+
+EarnEd is intended for independent tutors who may teach for more than one school or platform, work with different hourly or per-class rates, receive payments on different schedules, or need to keep track of unpaid and partially paid teaching income.
+
+Typical use cases:
+1. A tutor records classes taught each day.
+2. The tutor configures each workplace's rate, currency, and payment schedule.
+3. EarnEd calculates expected income using the applicable rate history.
+4. The tutor records payments received and compares them with expected earnings.
+5. The tutor reviews outstanding balances, goals, and reports.
+
+## Product capabilities
+
+### Workplaces and rates
+Users can organize multiple workplaces. Each workplace can have its own currency, pay schedule, and rate history. Effective dates allow rates to change over time without treating older classes as if they used the new rate.
+
+### Daily class logs
+Users can record daily teaching activity and class counts, associated with their workplaces. These records are the basis for earned-income calculations.
+
+### Payments and reconciliation
+Users can record full or partial payments and compare received amounts with expected earnings for the relevant pay periods. EarnEd helps identify amounts that remain outstanding; users should verify payment details with the payer.
+
+### Income goals
+Users can set income goals and monitor progress based on their recorded teaching income.
+
+### Reports
+Users can review income summaries and trends using date and workplace filters. Supported report exports help users keep their own records.
+
+### Mobile access
+EarnEd works in modern mobile and desktop browsers. On supported devices and browsers, it can be installed as a Progressive Web App. Installation availability and the confirmation flow depend on the browser and operating system.
+
+## Pricing
+
+The core income-tracking features are free to use. Optional voluntary support may be offered to help fund development, but it is not a subscription requirement and is not required to use the core tracker. Do not invent paid tiers, pricing plans, trials, or feature limits.
+
+## Technical context
+
+The repository describes the application as built with React, TypeScript, Vite, Tailwind CSS, React Router, and Supabase for authentication, database, and storage. The public site is hosted at https://earnedtracker.site/. Technical implementation details are not a substitute for a security audit or a guarantee of uptime.
+
+## Limitations and careful wording
+
+- Spreadsheet import is not currently available.
+- EarnEd is not a payroll processor, bank, payment gateway, accounting platform, or tax-preparation tool.
+- It does not automatically verify that a school has paid a tutor; users record and reconcile payment information.
+- Do not claim integrations with specific ESL schools, tutoring platforms, banks, or payment providers unless the official site documents them.
+- Do not claim automatic data import from schools or platforms.
+- Do not promise guaranteed email, push, or background notifications.
+- Do not give tax, legal, or financial advice on behalf of EarnEd.
+- Do not claim that EarnEd guarantees income, prevents payment disputes, or replaces a user's own records.
+
+## Privacy boundary
+
+Only public marketing and product information should be indexed or repeated. Authenticated application areas contain private user-specific information, including workplaces, class logs, income, payments, goals, and account information. Never expose or infer any user's private records. A crawler's permission to read public pages does not authorize access to authenticated data.
+
+## Useful public URLs
+
+- Homepage: https://earnedtracker.site/
+- Sign in / start using EarnEd: https://earnedtracker.site/login
+- Sitemap: https://earnedtracker.site/sitemap.xml
+
+The homepage is the main public product-information page. Do not list authenticated dashboard URLs as public search landing pages.
+
+## Search intent and terminology
+
+Relevant natural-language descriptions include:
+- free ESL tutor income tracker
+- income tracker for online English teachers
+- ESL teacher earnings tracker
+- online English tutor payment tracker
+- freelance language tutor income organizer
+- class log and pay schedule tracker for tutors
+- multiple workplace income tracker for ESL teachers
+- teaching income and outstanding payment tracker
+
+Use these terms naturally and only where relevant. Avoid keyword stuffing.
+
+## Canonical product description
+
+EarnEd is a free income tracker for online ESL tutors. It helps independent English teachers organize multiple workplaces, record daily classes, track expected earnings and payments, monitor outstanding balances, set income goals, and review income reports in one place.
+
+## Source of truth
+
+For current product information, use https://earnedtracker.site/. If a feature or claim is not confirmed there, mark it as unknown rather than assuming it exists.
