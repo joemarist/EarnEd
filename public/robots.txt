@@ -1,29 +1,43 @@
 # EarnEd public-site crawler policy
-# Public marketing and product information may be crawled.
-# Authenticated user records must remain protected by application authentication.
+# Public marketing and educational pages may be crawled.
+# Authenticated application routes and the sign-in form are not public search content.
 
 User-agent: *
 Allow: /
+Disallow: /app
+Disallow: /login
 
 # OpenAI search indexing and user-requested retrieval
 User-agent: OAI-SearchBot
 Allow: /
+Disallow: /app
+Disallow: /login
 
 User-agent: ChatGPT-User
 Allow: /
+Disallow: /app
+Disallow: /login
 
 # Anthropic search indexing and user-requested retrieval
 User-agent: Claude-SearchBot
 Allow: /
+Disallow: /app
+Disallow: /login
 
 User-agent: Claude-User
 Allow: /
+Disallow: /app
+Disallow: /login
 
 # Perplexity search indexing and user-requested retrieval
 User-agent: PerplexityBot
 Allow: /
+Disallow: /app
+Disallow: /login
 
 User-agent: Perplexity-User
 Allow: /
+Disallow: /app
+Disallow: /login
 
 Sitemap: https://earnedtracker.site/sitemap.xml
