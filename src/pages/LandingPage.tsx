@@ -505,6 +505,12 @@ export function LandingPage() {
           <Brand />
           <div className="flex flex-col items-center gap-2 sm:items-end">
             <p>© {new Date().getFullYear()} EarnEd. Built for tutors everywhere.</p>
+            <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-xs sm:justify-end">
+              <a href="/guides/" className="hover:text-brand-dark dark:hover:text-brand">Tutor resources</a>
+              <a href="/privacy-policy/" className="hover:text-brand-dark dark:hover:text-brand">Privacy Policy</a>
+              <a href="/terms/" className="hover:text-brand-dark dark:hover:text-brand">Terms of Service</a>
+              <a href="mailto:abellananino088@gmail.com" className="hover:text-brand-dark dark:hover:text-brand">Contact</a>
+            </div>
             <button type="button" onClick={() => setShowSupport(true)} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2 text-xs font-semibold text-muted transition hover:bg-soft hover:text-brand-dark dark:hover:text-brand">
               <HeartHandshake size={14} /> Support this free project
             </button>
