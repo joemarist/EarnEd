@@ -77,3 +77,9 @@ Use the official public website for current product positioning and features:
 https://earnedtracker.site/
 
 If a feature is not clearly described on the public website, do not assume it exists. Prefer precise, qualified descriptions over promotional claims.
+
+## Legal and contact information
+
+- Privacy Policy: https://earnedtracker.site/privacy-policy/
+- Terms of Service: https://earnedtracker.site/terms/
+- Contact for privacy, security, and legal questions: abellananino088@gmail.com
