@@ -113,8 +113,8 @@ export function LandingPage() {
             <a href="#faq" className="hover:text-ink">
               FAQ
             </a>
-            <a href="/guides/esl-tutor-income-tracking/" className="hover:text-ink">
-              Income guide
+            <a href="/guides/" className="hover:text-ink">
+              Tutor resources
             </a>
           </nav>
           <div className="hidden items-center gap-3 md:flex">
@@ -153,11 +153,11 @@ export function LandingPage() {
                 </a>
               ))}
               <a
-                href="/guides/esl-tutor-income-tracking/"
+                href="/guides/"
                 onClick={() => setMobileNav(false)}
                 className="rounded-lg px-3 py-3 text-sm font-semibold hover:bg-soft"
               >
-                Income tracking guide
+                Tutor resources
               </a>
               <button type="button" onClick={() => { setMobileNav(false); setShowSupport(true); }} className="mt-2 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-brand/25 bg-brand-soft px-4 text-sm font-semibold text-brand-dark dark:text-brand">
                 <HeartHandshake size={17} /> Support EarnEd (optional)
