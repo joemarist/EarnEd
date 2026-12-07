@@ -112,10 +112,14 @@ EarnEd stores personal teaching and income records. Before public launch, publis
 
 ```text
 src/
-  app/                 Router and route definitions
-  components/          App shell, shared UI, and branding
-  lib/                 Supabase client and utilities
-  pages/               Application pages
+  app/                 Application bootstrap and route definitions
+  components/          Shared layout, navigation, UI, and branding
+  data/                Static and mock application data
+  lib/                 Supabase client, payment-period logic, and utilities
+  pages/               Route-level screens, one file per application area
+  styles/              Global design tokens, base rules, shared components, and print styles
+  index.css            Global stylesheet entrypoint
+  main.tsx             React application entrypoint
 public/
   brand/               EarnEd artwork
   manifest.webmanifest PWA metadata
