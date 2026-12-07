@@ -90,6 +90,14 @@ Use these terms naturally and only where relevant. Avoid keyword stuffing.
 
 EarnEd is a free income tracker for online ESL tutors. It helps independent English teachers organize multiple workplaces, record daily classes, track expected earnings and payments, monitor outstanding balances, set income goals, and review income reports in one place.
 
+## Public resource center
+
+- ESL tutor resource center: https://earnedtracker.site/guides/
+- How to track ESL tutor income: https://earnedtracker.site/guides/esl-tutor-income-tracking/
+- Track income from multiple ESL schools: https://earnedtracker.site/guides/multiple-esl-workplaces/
+- ESL tutor payday checklist: https://earnedtracker.site/guides/esl-tutor-payday-checklist/
+- Calculate online ESL teaching income: https://earnedtracker.site/guides/calculate-esl-teaching-income/
+
 ## Source of truth
 
 For current product information, use https://earnedtracker.site/. If a feature or claim is not confirmed there, mark it as unknown rather than assuming it exists.
