@@ -104,7 +104,7 @@ EarnEd stores personal teaching and income records. Before public launch, publis
 ## Current limitations
 
 - Spreadsheet import is not available.
-- Reminder preferences can be saved, but automatic email and push notifications are not enabled.
+- Email notification sending is implemented through Supabase Edge Functions and Resend when a user enables it. Notification generation currently runs when the authenticated user opens the app; a secure scheduled background job is not yet configured. Browser push notifications are not implemented.
 - No automated end-to-end test suite is currently configured.
 - The current deployment workflow adds a TypeScript check and production build in GitHub Actions; it does not replace browser, security, or load testing.
 
