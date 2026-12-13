@@ -83,8 +83,7 @@ function buildSummary(workplaces: WorkplaceRow[], logs: LogRow[], payments: Paym
     const target = Number(goal.target_amount || 0);
     return { currency: goal.currency, target, earned: Number(earned.toFixed(2)), remaining: Number(Math.max(target - earned, 0).toFixed(2)) };
   });
-  const recent = new Date();
-  recent.setUTCHours(0, 0, 0, 0);
+  const recent = new Date(today + "T00:00:00Z");
   const recentStart = new Date(recent); recentStart.setUTCDate(recentStart.getUTCDate() - 6);
   const priorStart = new Date(recent); priorStart.setUTCDate(priorStart.getUTCDate() - 13);
   const priorEnd = new Date(recent); priorEnd.setUTCDate(priorEnd.getUTCDate() - 7);
