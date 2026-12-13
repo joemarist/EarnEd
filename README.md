@@ -4,7 +4,8 @@ EarnEd is a free, responsive income-tracking application for independent ESL tut
 
 ## Features
 
-- **Dashboard:** earnings, received payments, outstanding balances, recent class logs, and six-month trends.
+- **Dashboard:** earnings, received payments, outstanding balances, recent class logs, six-month trends, deterministic Smart Income Insights, and optional AI Coach recommendations.
+- **AI Coach:** optional AI chat and dashboard guidance using aggregated income summaries. Requires explicit consent and a server-side OpenRouter API key; chat history is session-only.
 - **Workplaces:** multiple workplaces, currencies, historical class rates, pay schedules, cutoff rules, and payment notes.
 - **Daily Logs:** calendar and paginated list views for recording classes, rates, income, and notes.
 - **Payments:** full and partial payment records, payment methods, period reconciliation, and CSV export.
@@ -105,6 +106,8 @@ EarnEd stores personal teaching and income records. Before public launch, publis
 
 - Spreadsheet import is not available.
 - Email notification sending is implemented through Supabase Edge Functions and Resend when a user enables it. Notification generation currently runs when the authenticated user opens the app; a secure scheduled background job is not yet configured. Browser push notifications are not implemented.
+- EarnEd AI uses the OpenRouter free model `google/gemma-4-26b-a4b-it:free` by default. Configure `OPENROUTER_API_KEY` in Supabase Edge Function Secrets; optionally override the model with `OPENROUTER_MODEL`. Free-model availability and request limits can change.
+- AI requests are user-authenticated, use RLS-scoped reads, require a per-user AI consent preference, and send only aggregated recent teaching/income summaries plus the submitted chat question. The AI provider is an external processor; see the Privacy Policy.
 - No automated end-to-end test suite is currently configured.
 - The current deployment workflow adds a TypeScript check and production build in GitHub Actions; it does not replace browser, security, or load testing.
 
