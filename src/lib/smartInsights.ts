@@ -127,6 +127,8 @@ export function buildSmartInsights({
   logs,
   workplaces,
   goals,
+  goalLogs,
+  goalWorkplaces,
   outstandingByWorkplace,
   limit = 5,
 }: BuildSmartInsightsInput): SmartInsight[] {
