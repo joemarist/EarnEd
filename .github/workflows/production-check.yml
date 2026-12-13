@@ -29,5 +29,8 @@ jobs:
       - name: Check TypeScript
         run: npm run typecheck
 
+      - name: Test Smart Income Insights
+        run: npm run test:insights
+
       - name: Build production bundle
         run: npm run build
