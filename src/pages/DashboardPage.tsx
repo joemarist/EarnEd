@@ -5,6 +5,11 @@ import {
   Clock3,
   RefreshCw,
   WalletCards,
+  Activity,
+  Lightbulb,
+  Sparkles,
+  Target,
+  TrendingUp,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
@@ -22,6 +27,7 @@ import {
 } from "recharts";
 import { Button, Card, PageHeader, Select } from "../components/ui";
 import { supabase } from "../lib/supabase";
+import { buildSmartInsights, type InsightGoal, type SmartInsight } from "../lib/smartInsights";
 
 type Workplace = {
   id: string;
@@ -51,6 +57,8 @@ type Payment = {
   currency: string;
   payment_date: string;
 };
+
+type Goal = InsightGoal;
 
 type CurrencySummary = {
   currency: string;
@@ -145,6 +153,7 @@ export function DashboardPage() {
   const [workplaces, setWorkplaces] = useState<Workplace[]>([]);
   const [logs, setLogs] = useState<DailyLog[]>([]);
   const [payments, setPayments] = useState<Payment[]>([]);
+  const [goals, setGoals] = useState<Goal[]>([]);
   const [workplaceFilter, setWorkplaceFilter] = useState("all");
   const [loading, setLoading] = useState(true);
   const [pageError, setPageError] = useState("");
@@ -162,7 +171,7 @@ export function DashboardPage() {
           throw new Error("Please sign in to view your dashboard.");
         }
 
-        const [workplaceResult, logResult, paymentResult] = await Promise.all([
+        const [workplaceResult, logResult, paymentResult, goalResult] = await Promise.all([
           supabase
             .from("workplaces")
             .select("id, name, currency, archived")
@@ -178,16 +187,23 @@ export function DashboardPage() {
             .select("id, workplace_id, workplace_name, period_start, period_end, amount, currency, payment_date")
             .eq("user_id", userData.user.id)
             .order("payment_date", { ascending: false }),
+          supabase
+            .from("goals")
+            .select("id, title, target_amount, currency, start_date, end_date")
+            .eq("user_id", userData.user.id)
+            .order("end_date", { ascending: true }),
         ]);
 
         if (workplaceResult.error) throw new Error(workplaceResult.error.message);
         if (logResult.error) throw new Error(logResult.error.message);
         if (paymentResult.error) throw new Error(paymentResult.error.message);
+        if (goalResult.error) throw new Error(goalResult.error.message);
 
         if (active) {
           setWorkplaces((workplaceResult.data ?? []) as Workplace[]);
           setLogs((logResult.data ?? []) as DailyLog[]);
           setPayments((paymentResult.data ?? []) as Payment[]);
+          setGoals((goalResult.data ?? []) as Goal[]);
         }
       } catch (error) {
         if (active) {
@@ -342,6 +358,19 @@ export function DashboardPage() {
   const currentMonthLogs = filteredLogs.filter((log) => monthKey(log.log_date) === currentMonth);
   const currentMonthClasses = currentMonthLogs.reduce((sum, log) => sum + Number(log.classes ?? 0), 0);
 
+  const smartInsights = useMemo<SmartInsight[]>(() => buildSmartInsights({
+    today,
+    logs: filteredLogs,
+    workplaces: selectedWorkplaces,
+    goals,
+    outstandingByWorkplace: workplaceBalances.map((workplace) => ({
+      id: workplace.id,
+      name: workplace.name,
+      currency: workplace.currency || "USD",
+      outstanding: workplace.outstanding,
+    })),
+  }), [today, filteredLogs, selectedWorkplaces, goals, workplaceBalances]);
+
   if (loading) {
     return <div className="p-6 text-sm text-muted">Loading your dashboard...</div>;
   }
@@ -447,6 +476,75 @@ export function DashboardPage() {
             </span>
           </div>
           <p className="mt-3 text-xs text-muted">Across selected workplaces</p>
+        </Card>
+      </section>
+
+
+      <section className="mt-5" aria-labelledby="smart-insights-heading">
+        <Card className="p-5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="flex items-start gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand-dark">
+                <Sparkles size={19} />
+              </span>
+              <div>
+                <h2 id="smart-insights-heading" className="font-bold">Smart Income Insights</h2>
+                <p className="mt-1 text-xs text-muted">Helpful observations based on your saved teaching and payment records.</p>
+              </div>
+            </div>
+            <span className="rounded-full bg-soft px-3 py-1 text-[11px] font-medium text-muted">Based on your records</span>
+          </div>
+
+          {smartInsights.length > 0 ? (
+            <div className="mt-4 grid gap-3 md:grid-cols-2">
+              {smartInsights.map((insight) => {
+                const Icon = insight.type === "goal"
+                  ? Target
+                  : insight.type === "payment"
+                    ? WalletCards
+                    : insight.type === "activity"
+                      ? Activity
+                      : insight.type === "income_trend" || insight.type === "projection"
+                        ? TrendingUp
+                        : Lightbulb;
+                const toneClass = insight.tone === "caution"
+                  ? "border-amber-200 bg-amber-50/70 dark:border-amber-900 dark:bg-amber-950/20"
+                  : insight.tone === "positive"
+                    ? "border-emerald-200 bg-emerald-50/70 dark:border-emerald-900 dark:bg-emerald-950/20"
+                    : "border-line bg-surface";
+                return (
+                  <article key={insight.id} className={"min-w-0 rounded-xl border p-4 " + toneClass}>
+                    <div className="flex items-start gap-3">
+                      <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-surface text-brand shadow-sm">
+                        <Icon size={17} />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <h3 className="text-sm font-semibold">{insight.title}</h3>
+                        <p className="mt-1 text-sm leading-relaxed text-muted">{insight.description}</p>
+                        <p className="mt-2 text-xs font-medium text-muted">{insight.evidence}</p>
+                        <Link to={insight.actionHref} className="mt-3 inline-flex min-h-8 items-center gap-1 text-sm font-semibold text-brand hover:underline">
+                          {insight.actionLabel}
+                          <span aria-hidden="true">→</span>
+                        </Link>
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="mt-4 rounded-xl border border-dashed border-line p-5 text-center">
+              <Lightbulb size={22} className="mx-auto text-muted" />
+              <p className="mt-2 text-sm font-semibold">Your insights are getting ready</p>
+              <p className="mx-auto mt-1 max-w-lg text-xs leading-relaxed text-muted">
+                Record a few classes, payments, or income goals. As your records grow, EarnEd can identify useful patterns and progress opportunities.
+              </p>
+              <Link to="/app/daily-log" className="mt-3 inline-flex">
+                <Button variant="secondary" className="min-h-9 px-3 text-xs">Add a daily log</Button>
+              </Link>
+            </div>
+          )}
+          <p className="mt-3 text-[11px] text-muted">Income projections are estimates based on your recorded pace, not guaranteed earnings or payments.</p>
         </Card>
       </section>
 
