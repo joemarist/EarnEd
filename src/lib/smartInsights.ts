@@ -45,6 +45,8 @@ type BuildSmartInsightsInput = {
   logs: InsightDailyLog[];
   workplaces: InsightWorkplace[];
   goals: InsightGoal[];
+  goalLogs?: InsightDailyLog[];
+  goalWorkplaces?: InsightWorkplace[];
   outstandingByWorkplace: WorkplaceOutstanding[];
   limit?: number;
 };
@@ -205,12 +207,14 @@ export function buildSmartInsights({
     }
   }
 
+  const goalSourceLogs = goalLogs ?? logs;
+  const goalSourceWorkplaces = goalWorkplaces ?? workplaces;
   const activeGoals = goals
     .filter((goal) => goal.start_date <= today && goal.end_date >= today && Number(goal.target_amount) > 0)
     .map((goal) => {
-      const earned = logs.reduce((total, log) => {
+      const earned = goalSourceLogs.reduce((total, log) => {
         if (log.log_date < goal.start_date || log.log_date > today) return total;
-        const workplace = getWorkplace(log, workplaces);
+        const workplace = getWorkplace(log, goalSourceWorkplaces);
         if (!workplace || workplace.currency !== goal.currency) return total;
         return total + Math.max(Number(log.income ?? 0), 0);
       }, 0);
