@@ -9,7 +9,6 @@ export function DashboardAiCoach() {
   const [status, setStatus] = useState<"idle" | "loading" | "ready" | "disabled">("idle");
   const [answer, setAnswer] = useState("");
   const [error, setError] = useState("");
-  const [checked, setChecked] = useState(false);
 
   async function generate() {
     setStatus("loading");
@@ -18,7 +17,6 @@ export function DashboardAiCoach() {
     if (userError || !userData.user) {
       setError("Please sign in again to use EarnEd AI.");
       setStatus("idle");
-      setChecked(true);
       return;
     }
     const { data: preference, error: preferenceError } = await supabase
@@ -26,8 +24,7 @@ export function DashboardAiCoach() {
     if (preferenceError) {
       setError("We could not check your AI privacy setting.");
       setStatus("idle");
-      setChecked(true);
-      return;
+        return;
     }
     setChecked(true);
     if (!preference?.enabled) {
@@ -73,10 +70,14 @@ export function DashboardAiCoach() {
                 : "Generate a short set of suggestions from your income trends, activity, and goal progress. Nothing is sent until you choose to generate."}
             </p>
             {error && <p role="alert" className="mt-2 text-xs text-red-600 dark:text-red-300">{error}</p>}
-            <Button className="mt-3 min-h-9 px-3 text-xs" variant="secondary" onClick={() => void generate()} disabled={status === "loading"}>
-              {status === "loading" ? <LoaderCircle size={14} className="animate-spin" /> : <RefreshCw size={14} />}
-              {status === "loading" ? "Generating..." : status === "disabled" ? "Check AI settings" : "Generate recommendations"}
-            </Button>
+            {status === "disabled" ? (
+              <Link to="/app/ai-coach" className="mt-3 inline-flex min-h-9 items-center rounded-xl border border-line bg-surface px-3 text-xs font-semibold text-ink hover:bg-soft">Review AI settings</Link>
+            ) : (
+              <Button className="mt-3 min-h-9 px-3 text-xs" variant="secondary" onClick={() => void generate()} disabled={status === "loading"}>
+                {status === "loading" ? <LoaderCircle size={14} className="animate-spin" /> : <RefreshCw size={14} />}
+                {status === "loading" ? "Generating..." : "Generate recommendations"}
+              </Button>
+            )}
           </div>
         )}
       </Card>
