@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Bot, BrainCircuit, LoaderCircle, LockKeyhole, Send, ShieldCheck, Sparkles, Trash2 } from "lucide-react";
 import { Link } from "react-router";
-import { Button, Card, Input, PageHeader } from "../components/ui";
+import { Button, Card, PageHeader } from "../components/ui";
 import { supabase } from "../lib/supabase";
 import { requestEarnEdAI, type EarnEdAIMessage } from "../lib/ai";
 
