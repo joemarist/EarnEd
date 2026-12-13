@@ -139,3 +139,40 @@ test("does not show a percentage comparison during the first six days of a month
 
   assert.ok(!insights.some((item) => item.type === "income_trend"));
 });
+
+test("goal progress uses all same-currency workplaces even when dashboard insights are filtered", () => {
+  const allWorkplaces = [
+    ...workplaces,
+    { id: "work-php-2", name: "Second PHP School", currency: "PHP" },
+  ];
+  const selectedLog = log("selected", "work-php", "2026-06-10", 100);
+  const otherLog = {
+    id: "other",
+    workplace_id: "work-php-2",
+    workplace: "Second PHP School",
+    log_date: "2026-06-11",
+    classes: 1,
+    income: 400,
+  };
+  const insights = buildSmartInsights({
+    today: "2026-06-14",
+    logs: [selectedLog],
+    workplaces: [workplaces[0]],
+    goals: [{
+      id: "goal-all-workplaces",
+      title: "PHP target",
+      target_amount: 1000,
+      currency: "PHP",
+      start_date: "2026-06-01",
+      end_date: "2026-06-30",
+    }],
+    goalLogs: [selectedLog, otherLog],
+    goalWorkplaces: allWorkplaces,
+    outstandingByWorkplace: [],
+  });
+
+  const goal = insights.find((item) => item.type === "goal");
+  assert.ok(goal);
+  assert.match(goal.description, /500/);
+  assert.match(goal.evidence, /500/);
+});
