@@ -38,8 +38,7 @@ function money(value: number, currency: string) {
   try { return new Intl.NumberFormat("en-US", { style: "currency", currency, maximumFractionDigits: 2 }).format(value); }
   catch { return currency + " " + value.toFixed(2); }
 }
-function buildSummary(workplaces: WorkplaceRow[], logs: LogRow[], payments: PaymentRow[], goals: GoalRow[]) {
-  const today = utcDateKey(new Date());
+function buildSummary(workplaces: WorkplaceRow[], logs: LogRow[], payments: PaymentRow[], goals: GoalRow[], today: string) {
   const currentMonth = monthKey(today);
   const currencies = new Set<string>();
   const workplaceById = new Map(workplaces.map(w => [w.id, w]));
@@ -174,11 +173,19 @@ Deno.serve(async (req: Request) => {
         return reply({ error: "We could not prepare your income summary. Please try again." }, 500, origin);
       }
     }
+    const timezone = typeof authData.user.user_metadata?.timezone === "string" ? authData.user.user_metadata.timezone : "UTC";
+    let localToday: string;
+    try {
+      localToday = new Intl.DateTimeFormat("en-CA", { timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+    } catch {
+      localToday = utcDateKey(new Date());
+    }
     const summary = buildSummary(
       (workplaceResult.data ?? []) as WorkplaceRow[],
       (logResult.data ?? []) as LogRow[],
       (paymentResult.data ?? []) as PaymentRow[],
       (goalResult.data ?? []) as GoalRow[],
+      localToday,
     );
 
     const model = Deno.env.get("OPENROUTER_MODEL") || "google/gemma-4-26b-a4b-it:free";
