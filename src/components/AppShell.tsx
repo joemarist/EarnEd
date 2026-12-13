@@ -3,6 +3,7 @@ import {
   BarChart3,
   BookOpen,
   BriefcaseBusiness,
+  BrainCircuit,
   CalendarDays,
   CircleDollarSign,
   Download,
@@ -29,6 +30,7 @@ const primaryNav = [
   { to: "/app/payments", label: "Payments", icon: CircleDollarSign },
   { to: "/app/goals", label: "Goals", icon: Goal },
   { to: "/app/reports", label: "Reports", icon: BarChart3 },
+  { to: "/app/ai-coach", label: "AI Coach", icon: BrainCircuit },
   { to: "/app/workplaces", label: "Workplaces", icon: BriefcaseBusiness },
   { to: "/app/tutorials", label: "Tutorials & Tips", icon: BookOpen },
 ];
