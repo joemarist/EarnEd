@@ -29,8 +29,8 @@ const primaryNav = [
   { to: "/app/daily-log", label: "Daily Log", icon: CalendarDays },
   { to: "/app/payments", label: "Payments", icon: CircleDollarSign },
   { to: "/app/goals", label: "Goals", icon: Goal },
-  { to: "/app/reports", label: "Reports", icon: BarChart3 },
   { to: "/app/ai-coach", label: "AI Coach", icon: BrainCircuit },
+  { to: "/app/reports", label: "Reports", icon: BarChart3 },
   { to: "/app/workplaces", label: "Workplaces", icon: BriefcaseBusiness },
   { to: "/app/tutorials", label: "Tutorials & Tips", icon: BookOpen },
 ];
@@ -440,8 +440,8 @@ export function AppShell() {
         <main className="mx-auto max-w-[1500px] p-4 pb-24 sm:p-6 lg:p-8">{<Outlet />}</main>
       </div>
 
-      <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-line bg-surface/95 px-1 py-1.5 backdrop-blur lg:hidden">
-        {primaryNav.slice(0, 4).map(({ to, label, icon: Icon, end }) => (
+      <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-6 border-t border-line bg-surface/95 px-1 py-1.5 backdrop-blur lg:hidden">
+        {primaryNav.slice(0, 5).map(({ to, label, icon: Icon, end }) => (
           <NavLink
             key={to}
             to={to}
