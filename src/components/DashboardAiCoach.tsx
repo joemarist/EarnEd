@@ -26,7 +26,6 @@ export function DashboardAiCoach() {
       setStatus("idle");
         return;
     }
-    setChecked(true);
     if (!preference?.enabled) {
       setStatus("disabled");
       return;
