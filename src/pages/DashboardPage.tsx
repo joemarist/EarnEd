@@ -28,6 +28,7 @@ import {
 import { Button, Card, PageHeader, Select } from "../components/ui";
 import { supabase } from "../lib/supabase";
 import { buildSmartInsights, type InsightGoal, type SmartInsight } from "../lib/smartInsights";
+import { DashboardAiCoach } from "../components/DashboardAiCoach";
 
 type Workplace = {
   id: string;
@@ -549,6 +550,8 @@ export function DashboardPage() {
           <p className="mt-3 text-[11px] text-muted">Income projections are estimates based on your recorded pace, not guaranteed earnings or payments.</p>
         </Card>
       </section>
+
+      <DashboardAiCoach />
 
       <section className="mt-5 space-y-5">
         {workplaceIncomeGroups.length > 0 ? workplaceIncomeGroups.map((group) => (
