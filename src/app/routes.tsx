@@ -53,6 +53,13 @@ export const router = createBrowserRouter([
         },
       },
       {
+        path: "ai-coach",
+        lazy: async () => {
+          const { AIPage } = await import("../pages/AIPage");
+          return { Component: AIPage };
+        },
+      },
+      {
         path: "reports",
         lazy: async () => {
           const { ReportsPage } = await import("../pages/ReportsPage");
