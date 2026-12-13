@@ -363,13 +363,15 @@ export function DashboardPage() {
     logs: filteredLogs,
     workplaces: selectedWorkplaces,
     goals,
+    goalLogs: logs,
+    goalWorkplaces: workplaces,
     outstandingByWorkplace: workplaceBalances.map((workplace) => ({
       id: workplace.id,
       name: workplace.name,
       currency: workplace.currency || "USD",
       outstanding: workplace.outstanding,
     })),
-  }), [today, filteredLogs, selectedWorkplaces, goals, workplaceBalances]);
+  }), [today, filteredLogs, selectedWorkplaces, goals, logs, workplaces, workplaceBalances]);
 
   if (loading) {
     return <div className="p-6 text-sm text-muted">Loading your dashboard...</div>;
