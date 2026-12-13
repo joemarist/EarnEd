@@ -13,6 +13,8 @@ import {
 } from "lucide-react";
 import { useEffect, useState, type ChangeEvent } from "react";
 import { supabase } from "../lib/supabase";
+import { Link } from "react-router";
+import { BrainCircuit, Sparkles } from "lucide-react";
 import { Button, Card, Input, PageHeader, Select } from "../components/ui";
 import { downloadText } from "../lib/utils";
 
@@ -519,6 +521,17 @@ export function AccountPage() {
         </div>
 
         <div className="space-y-5">
+          <Card className="border-brand/30 bg-brand-soft/30 p-5 sm:p-6">
+            <div className="flex items-start gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-soft text-brand-dark dark:text-brand"><BrainCircuit size={20} /></span>
+              <div className="min-w-0 flex-1">
+                <h2 className="font-bold">EarnEd AI Coach</h2>
+                <p className="mt-1 text-xs leading-relaxed text-muted">Enable or disable AI recommendations and chat, review the privacy details, and manage your consent.</p>
+                <Link to="/app/ai-coach" className="mt-3 inline-flex"><Button className="min-h-9 px-3 text-xs"><Sparkles size={14} /> Open AI Coach settings</Button></Link>
+              </div>
+            </div>
+          </Card>
+
           <Card className="p-5 sm:p-6">
             <div className="flex items-center gap-3">
               <CloudDownload size={20} className="text-brand" />
