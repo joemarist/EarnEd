@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  applyPenaltyPeriodCap,\n  calculateNetExpected,
+  applyPenaltyPeriodCap,
+  calculateNetExpected,
   calculatePenaltyAmount,
   calculateUnappliedDeduction,
 } from "./penalties.ts";
