@@ -29,7 +29,7 @@ type PenaltyRule = {
   is_active: boolean;
 };
 
-type DailyLog = {
+type SavedPeriod = {\n  workplace_id: string | null;\n  workplace_name: string;\n  period_start: string;\n  period_end: string;\n};\n\ntype DailyLog = {
   id: string;
   workplace_id: string | null;
   workplace: string;
@@ -78,7 +78,7 @@ function readableDate(value: string) {
 export function PenaltiesPage() {
   const [workplaces, setWorkplaces] = useState<Workplace[]>([]);
   const [rules, setRules] = useState<PenaltyRule[]>([]);
-  const [logs, setLogs] = useState<DailyLog[]>([]);
+  const [logs, setLogs] = useState<DailyLog[]>([]);\n  const [savedPeriods, setSavedPeriods] = useState<SavedPeriod[]>([]);
   const [penalties, setPenalties] = useState<Penalty[]>([]);
   const [workplaceId, setWorkplaceId] = useState("");
   const [ruleId, setRuleId] = useState("custom");
@@ -102,7 +102,7 @@ export function PenaltiesPage() {
       try {
         const { data: userData, error: userError } = await supabase.auth.getUser();
         if (userError || !userData.user) throw new Error("Please sign in to manage penalties.");
-        const [workplaceResult, ruleResult, logResult, penaltyResult] = await Promise.all([
+        const [workplaceResult, ruleResult, logResult, periodResult, penaltyResult] = await Promise.all([
           supabase.from("workplaces")
             .select("id, name, currency, schedule, cutoff_day_of_week, cutoff_rule, pay_cycle_anchor_date, payday_type, payday_day_of_week, payday_day_of_month, payday_offset_days, archived")
             .eq("user_id", userData.user.id).order("created_at", { ascending: true }),
@@ -112,19 +112,22 @@ export function PenaltiesPage() {
           supabase.from("daily_logs")
             .select("id, workplace_id, workplace, log_date, classes, rate_per_class, income")
             .eq("user_id", userData.user.id),
+          supabase.from("payments")
+            .select("workplace_id, workplace_name, period_start, period_end")
+            .eq("user_id", userData.user.id),
           supabase.from("workplace_penalties")
             .select("id, workplace_id, rule_id, rule_name, calculation_type, rule_amount, classes_affected, penalty_date, period_start, period_end, amount, currency, reason, status, notes")
             .eq("user_id", userData.user.id).order("penalty_date", { ascending: false }).order("created_at", { ascending: false }),
         ]);
         if (workplaceResult.error) throw new Error(workplaceResult.error.message);
         if (ruleResult.error) throw new Error(ruleResult.error.message);
-        if (logResult.error) throw new Error(logResult.error.message);
+        if (logResult.error) throw new Error(logResult.error.message);\n        if (periodResult.error) throw new Error(periodResult.error.message);
         if (penaltyResult.error) throw new Error(penaltyResult.error.message);
         if (active) {
           const loadedWorkplaces = (workplaceResult.data ?? []) as Workplace[];
           setWorkplaces(loadedWorkplaces);
           setRules((ruleResult.data ?? []) as PenaltyRule[]);
-          setLogs((logResult.data ?? []) as DailyLog[]);
+          setLogs((logResult.data ?? []) as DailyLog[]);\n          setSavedPeriods((periodResult.data ?? []) as SavedPeriod[]);
           setPenalties((penaltyResult.data ?? []) as Penalty[]);
           setWorkplaceId((current) => current || loadedWorkplaces.find((item) => !item.archived)?.id || loadedWorkplaces[0]?.id || "");
         }
@@ -155,7 +158,7 @@ export function PenaltiesPage() {
     affectedIncome,
     customAmount: Number(customAmount),
   });
-  const payPeriod = workplace ? getPayPeriodForDate(penaltyDate, workplace) : null;
+  const savedPeriod = workplace ? savedPeriods.find((item) =>\n    (item.workplace_id === workplace.id || (!item.workplace_id && item.workplace_name === workplace.name)) &&\n    penaltyDate >= item.period_start && penaltyDate <= item.period_end\n  ) : undefined;\n  const payPeriod = savedPeriod\n    ? { start: savedPeriod.period_start, end: savedPeriod.period_end }\n    : workplace ? getPayPeriodForDate(penaltyDate, workplace) : null;
 
   useEffect(() => {
     if (selectedRule) setReason(selectedRule.name);
