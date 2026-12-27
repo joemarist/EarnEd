@@ -185,13 +185,7 @@ export function WorkplacesPage() {
       setItems((previous) => [...previous, savedWorkplace]);
     }
 
-    const { error: deactivateError } = await supabase
-      .from("workplace_penalty_rules")
-      .update({ is_active: false })
-      .eq("user_id", userData.user.id)
-      .eq("workplace_id", savedWorkplace.id);
-    if (deactivateError) return deactivateError.message;
-
+    let savedRuleIds: string[] = [];
     if (values.penalty_rules.length > 0) {
       const rulesToSave = values.penalty_rules.map((rule) => ({
         ...(rule.id ? { id: rule.id } : {}),
@@ -202,11 +196,24 @@ export function WorkplacesPage() {
         amount: rule.amount,
         is_active: true,
       }));
-      const { error: rulesError } = await supabase
+      const { data: savedRules, error: rulesError } = await supabase
         .from("workplace_penalty_rules")
-        .upsert(rulesToSave, { onConflict: "id" });
+        .upsert(rulesToSave, { onConflict: "id" })
+        .select("id");
       if (rulesError) return rulesError.message;
+      savedRuleIds = (savedRules ?? []).map((rule) => rule.id);
     }
+
+    let deactivateQuery = supabase
+      .from("workplace_penalty_rules")
+      .update({ is_active: false })
+      .eq("user_id", userData.user.id)
+      .eq("workplace_id", savedWorkplace.id);
+    if (savedRuleIds.length > 0) {
+      deactivateQuery = deactivateQuery.not("id", "in", "(" + savedRuleIds.join(",") + ")");
+    }
+    const { error: deactivateError } = await deactivateQuery;
+    if (deactivateError) return deactivateError.message;
 
     return null;
   }
