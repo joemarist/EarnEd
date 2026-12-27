@@ -93,13 +93,12 @@ export function AIPage() {
       return;
     }
     const history = messages.slice(-8);
-    setMessages(current => [...current, { role: "user", content: message }]);
-    setDraft("");
     setSending(true);
     setError("");
     try {
       const result = await requestEarnEdAI({ mode: "chat", message, history });
-      setMessages(current => [...current, { role: "assistant", content: result.answer }]);
+      setMessages(current => [...current, { role: "user", content: message }, { role: "assistant", content: result.answer }]);
+      setDraft("");
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : "EarnEd AI could not answer right now.");
     } finally {
@@ -164,7 +163,7 @@ export function AIPage() {
               <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-soft text-brand-dark dark:text-brand"><Bot size={20} /></span>
               <div className="min-w-0 flex-1">
                 <h2 className="font-bold">EarnEd Coach</h2>
-                <p className="text-xs text-muted">Powered by Google Gemma 4 · Free model tier</p>
+                <p className="text-xs text-muted">Powered by OpenRouter free-model routing</p>
               </div>
               <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">AI enabled</span>
             </div>
@@ -198,6 +197,7 @@ export function AIPage() {
                   onChange={event => setDraft(event.target.value)}
                   placeholder="Ask EarnEd Coach a question..."
                   maxLength={1200}
+                  disabled={sending}
                   rows={2}
                   className="min-h-12 max-h-36 min-w-0 flex-1 resize-y rounded-xl border border-line bg-canvas px-3 py-3 text-sm text-ink outline-none placeholder:text-muted/70 focus:border-brand focus:ring-2 focus:ring-brand/20"
                 />
