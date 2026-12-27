@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { AlertCircle, CalendarDays, CheckCircle2, ShieldAlert, Undo2 } from "lucide-react";
 import { Badge, Button, Card, Input, PageHeader, Select } from "../components/ui";
 import { getPayPeriodForDate } from "../lib/paymentPeriods";
-import { calculatePenaltyAmount } from "../lib/penalties";
+import { applyPenaltyPeriodCap, calculatePenaltyAmount } from "../lib/penalties";
 import { supabase } from "../lib/supabase";
 import { useSearchParams } from "react-router";
 
@@ -234,11 +234,11 @@ export function PenaltiesPage() {
           .eq("status", "confirmed");
         if (existingPenaltyError) throw new Error(existingPenaltyError.message);
         const alreadyDeducted = (existingPenaltyRows ?? []).reduce((sum, item) => sum + Number(item.amount ?? 0), 0);
-        const remainingCap = Math.max(Number(workplace.penalty_max_per_period) - alreadyDeducted, 0);
-        if (remainingCap <= 0.005) {
+        const capped = applyPenaltyPeriodCap(calculatedAmount, alreadyDeducted, Number(workplace.penalty_max_per_period));
+        if (capped.amount <= 0.005) {
           throw new Error("This workplace's maximum penalty deduction for the selected pay period has already been reached.");
         }
-        appliedAmount = Math.min(calculatedAmount, remainingCap);
+        appliedAmount = capped.amount;
       }
 
       const { data: userData, error: userError } = await supabase.auth.getUser();
