@@ -60,7 +60,8 @@ type Payment = {
   payment_date: string;
 };
 
-type Goal = InsightGoal;\ntype PenaltyRecord = InsightPenalty & { period_start: string; period_end: string };
+type Goal = InsightGoal;
+type PenaltyRecord = InsightPenalty & { period_start: string; period_end: string };
 
 type CurrencySummary = {
   currency: string;
