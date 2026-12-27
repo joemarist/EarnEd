@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "format": "oxfmt",
     "typecheck": "tsc --noEmit",
-    "test:insights": "node --experimental-strip-types --test src/lib/smartInsights.test.ts"
+    "test:insights": "node --experimental-strip-types --test src/lib/smartInsights.test.ts",
+    "test:penalties": "node --experimental-strip-types --test src/lib/penalties.test.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.2",
