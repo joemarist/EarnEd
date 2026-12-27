@@ -4,6 +4,7 @@ import { Badge, Button, Card, Input, PageHeader, Select } from "../components/ui
 import { getPayPeriodForDate } from "../lib/paymentPeriods";
 import { calculatePenaltyAmount } from "../lib/penalties";
 import { supabase } from "../lib/supabase";
+import { useSearchParams } from "react-router";
 
 type Workplace = {
   id: string;
@@ -83,6 +84,7 @@ function readableDate(value: string) {
 }
 
 export function PenaltiesPage() {
+  const [searchParams] = useSearchParams();
   const [workplaces, setWorkplaces] = useState<Workplace[]>([]);
   const [rules, setRules] = useState<PenaltyRule[]>([]);
   const [logs, setLogs] = useState<DailyLog[]>([]);
@@ -90,7 +92,7 @@ export function PenaltiesPage() {
   const [penalties, setPenalties] = useState<Penalty[]>([]);
   const [workplaceId, setWorkplaceId] = useState("");
   const [ruleId, setRuleId] = useState("custom");
-  const [penaltyDate, setPenaltyDate] = useState(localDate);
+  const [penaltyDate, setPenaltyDate] = useState(searchParams.get("date") || localDate());
   const [reason, setReason] = useState("");
   const [customAmount, setCustomAmount] = useState("");
   const [classesAffected, setClassesAffected] = useState("1");
@@ -139,7 +141,7 @@ export function PenaltiesPage() {
           setLogs((logResult.data ?? []) as DailyLog[]);
           setSavedPeriods((periodResult.data ?? []) as SavedPeriod[]);
           setPenalties((penaltyResult.data ?? []) as Penalty[]);
-          setWorkplaceId((current) => current || loadedWorkplaces.find((item) => !item.archived)?.id || loadedWorkplaces[0]?.id || "");
+          setWorkplaceId((current) => current || loadedWorkplaces.find((item) => item.name === searchParams.get("workplace"))?.id || loadedWorkplaces.find((item) => !item.archived)?.id || loadedWorkplaces[0]?.id || "");
         }
       } catch (loadError) {
         if (active) setError(loadError instanceof Error ? loadError.message : "Unable to load penalty records.");
