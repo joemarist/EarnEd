@@ -534,8 +534,7 @@ export function PaymentsPage() {
       ]);
       if (latestLogsResult.error) throw new Error(latestLogsResult.error.message);
       if (latestPaymentsResult.error) throw new Error(latestPaymentsResult.error.message);
-      if (latestPenaltiesResult.error) throw new Error(latestPenaltiesResult.error.message);
-      if (latestPenaltiesResult.error) throw new Error(latestPenaltiesResult.error.message);
+
 
       const latestLogs = (latestLogsResult.data ?? []) as DailyLog[];
       const latestPayments = (latestPaymentsResult.data ?? []) as Payment[];
@@ -545,7 +544,8 @@ export function PaymentsPage() {
           : total, 0);
       const latestReceived = latestPayments.reduce((total, payment) =>
         sameWorkplace(payment, workplace) ? total + Number(payment.amount ?? 0) : total, 0);
-      const latestDeductions = (latestPenaltiesResult.data ?? []).reduce((sum, item) => sum + Number(item.amount ?? 0), 0);
+      const latestPenaltyRows = (latestPenaltiesResult as unknown as { data: Array<{ amount: number }> | null }).data ?? [];
+      const latestDeductions = latestPenaltyRows.reduce((sum, item) => sum + Number(item.amount ?? 0), 0);
       const latestNetExpected = calculateNetExpected(latestExpected, latestDeductions);
       const latestRemaining = Math.max(latestNetExpected - latestReceived, 0);
 
