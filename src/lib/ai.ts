@@ -17,15 +17,9 @@ export async function requestEarnEdAI(
   if (error) {
     const context = (error as { context?: unknown }).context;
     if (context instanceof Response) {
-      try {
-        const body = await context.clone().json() as { error?: unknown };
-        if (typeof body?.error === "string" && body.error.trim()) {
-          throw new Error(body.error);
-        }
-      } catch (responseError) {
-        if (responseError instanceof Error && responseError.message !== "Unexpected end of JSON input") {
-          if (responseError.message !== error.message) throw responseError;
-        }
+      const body = await context.clone().json().catch(() => null) as { error?: unknown } | null;
+      if (typeof body?.error === "string" && body.error.trim()) {
+        throw new Error(body.error);
       }
     }
     throw new Error(error.message || "EarnEd AI is temporarily unavailable.");
