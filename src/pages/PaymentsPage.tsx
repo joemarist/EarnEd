@@ -360,13 +360,11 @@ export function PaymentsPage() {
         if (logResult.error) throw new Error(logResult.error.message);
         if (paymentResult.error) throw new Error(paymentResult.error.message);
         if (penaltyResult.error) throw new Error(penaltyResult.error.message);
-        if (penaltyResult.error) throw new Error(penaltyResult.error.message);
 
         if (active) {
           setWorkplaces((workplaceResult.data ?? []) as Workplace[]);
           setLogs((logResult.data ?? []) as DailyLog[]);
           setPayments((paymentResult.data ?? []) as Payment[]);
-          setPenalties((penaltyResult.data ?? []) as Penalty[]);
           setPenalties((penaltyResult.data ?? []) as Penalty[]);
         }
       } catch (error) {
