@@ -37,3 +37,11 @@ export function calculateNetExpected(gross: number, confirmedDeductions: number)
 export function calculateUnappliedDeduction(gross: number, confirmedDeductions: number) {
   return roundCurrency(Math.max((Number(confirmedDeductions) || 0) - (Number(gross) || 0), 0));
 }
+
+export function applyPenaltyPeriodCap(requested: number, alreadyDeducted: number, maximum: number | null) {
+  const safeRequested = roundCurrency(Math.max(Number(requested) || 0, 0));
+  if (maximum == null) return { amount: safeRequested, unapplied: 0 };
+  const remaining = Math.max(Number(maximum) - Math.max(Number(alreadyDeducted) || 0, 0), 0);
+  const amount = roundCurrency(Math.min(safeRequested, remaining));
+  return { amount, unapplied: roundCurrency(Math.max(safeRequested - amount, 0)) };
+}
