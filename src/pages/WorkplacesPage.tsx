@@ -879,7 +879,7 @@ function WorkplaceModal({
                 <Button type="button" variant="secondary" className="min-h-10 w-full sm:w-auto" onClick={() => setPenaltyRules((previous) => [...previous, { name: "", calculation_type: "fixed", amount: 1 }])}>
                   <Plus size={15} /> Add penalty rule
                 </Button>
-                <p className="text-xs leading-relaxed text-muted">Fixed amount applies once. Per affected class uses the matching Daily Log's class count. Percentage uses the matching Daily Log's income. Saved penalties keep their original rule and amount even if you edit these settings later.</p>
+                <p className="text-xs leading-relaxed text-muted">Fixed amount applies once. Per affected class uses the matching Daily Log or the class count you enter. Percentage uses the affected portion of a matching Daily Log, or the workplace rate estimate when no log exists. Saved penalties keep their original rule and amount even if you edit these settings later.</p>
               </div>
             </details>
 
