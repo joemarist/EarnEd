@@ -266,13 +266,6 @@ function buildPeriodSummaries(
     getGroup(workplace, penalty.period_start, penalty.period_end).deductions += Math.max(Number(penalty.amount ?? 0), 0);
   }
 
-  for (const penalty of penalties) {
-    if (penalty.status !== "confirmed") continue;
-    const workplace = workplaces.find((item) => item.id === penalty.workplace_id);
-    if (!workplace) continue;
-    getGroup(workplace, penalty.period_start, penalty.period_end).deductions += Math.max(Number(penalty.amount ?? 0), 0);
-  }
-
   for (const payment of payments) {
     const workplace = workplaces.find((item) => item.id === payment.workplace_id) ??
       workplaces.find((item) => !payment.workplace_id && item.name === payment.workplace_name);
@@ -465,11 +458,6 @@ export function PaymentsPage() {
       const currency = workplaces.find((item) => item.id === penalty.workplace_id)?.currency ?? "USD";
       add(currency, "deductions", Number(penalty.amount ?? 0));
     }
-    for (const penalty of penalties) {
-      if (penalty.status !== "confirmed") continue;
-      const currency = workplaces.find((item) => item.id === penalty.workplace_id)?.currency ?? "USD";
-      add(currency, "deductions", Number(penalty.amount ?? 0));
-    }
     for (const payment of payments) add(payment.currency || "USD", "received", Number(payment.amount ?? 0));
     for (const period of periodSummaries) add(period.currency, "outstanding", period.balance);
 
@@ -477,7 +465,6 @@ export function PaymentsPage() {
   }, [logs, payments, workplaces, periodSummaries, penalties]);
 
   const earnedTotal = totalsByCurrency.map(([currency, totals]) => formatMoney(totals.earned, currency));
-  const deductionsTotal = totalsByCurrency.map(([currency, totals]) => formatMoney(totals.deductions, currency));
   const deductionsTotal = totalsByCurrency.map(([currency, totals]) => formatMoney(totals.deductions, currency));
   const receivedTotal = totalsByCurrency.map(([currency, totals]) => formatMoney(totals.received, currency));
   const outstandingTotal = totalsByCurrency.map(([currency, totals]) => formatMoney(totals.outstanding, currency));
