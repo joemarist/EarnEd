@@ -13,6 +13,7 @@ import {
   LogOut,
   Menu,
   Settings,
+  ShieldAlert,
   UserRound,
   X,
 } from "lucide-react";
