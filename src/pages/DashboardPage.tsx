@@ -9,7 +9,8 @@ import {
   Lightbulb,
   Sparkles,
   Target,
-  TrendingUp,\n  ShieldAlert,
+  TrendingUp,
+  ShieldAlert,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
@@ -66,8 +67,9 @@ type CurrencySummary = {
   earned: number;
   received: number;
   outstanding: number;
+  deductions: number;
   classes: number;
-  monthly: Array<{ month: string; earned: number; received: number }>;
+  monthly: Array<{ month: string; earned: number; deductions: number; received: number }>;
 };
 
 function localDateKey(date: Date) {
@@ -154,7 +156,8 @@ export function DashboardPage() {
   const [workplaces, setWorkplaces] = useState<Workplace[]>([]);
   const [logs, setLogs] = useState<DailyLog[]>([]);
   const [payments, setPayments] = useState<Payment[]>([]);
-  const [goals, setGoals] = useState<Goal[]>([]);\n  const [penalties, setPenalties] = useState<InsightPenalty[]>([]);
+  const [goals, setGoals] = useState<Goal[]>([]);
+  const [penalties, setPenalties] = useState<InsightPenalty[]>([]);
   const [workplaceFilter, setWorkplaceFilter] = useState("all");
   const [loading, setLoading] = useState(true);
   const [pageError, setPageError] = useState("");
@@ -202,13 +205,15 @@ export function DashboardPage() {
         if (workplaceResult.error) throw new Error(workplaceResult.error.message);
         if (logResult.error) throw new Error(logResult.error.message);
         if (paymentResult.error) throw new Error(paymentResult.error.message);
-        if (goalResult.error) throw new Error(goalResult.error.message);\n        if (penaltyResult.error) throw new Error(penaltyResult.error.message);
+        if (goalResult.error) throw new Error(goalResult.error.message);
+        if (penaltyResult.error) throw new Error(penaltyResult.error.message);
 
         if (active) {
           setWorkplaces((workplaceResult.data ?? []) as Workplace[]);
           setLogs((logResult.data ?? []) as DailyLog[]);
           setPayments((paymentResult.data ?? []) as Payment[]);
-          setGoals((goalResult.data ?? []) as Goal[]);\n          setPenalties((penaltyResult.data ?? []) as InsightPenalty[]);
+          setGoals((goalResult.data ?? []) as Goal[]);
+          setPenalties((penaltyResult.data ?? []) as InsightPenalty[]);
         }
       } catch (error) {
         if (active) {
@@ -286,8 +291,9 @@ export function DashboardPage() {
           earned: 0,
           received: 0,
           outstanding: 0,
+          deductions: 0,
           classes: 0,
-          monthly: months.map((month) => ({ month, earned: 0, received: 0 })),
+          monthly: months.map((month) => ({ month, earned: 0, deductions: 0, received: 0 })),
         });
       }
       return byCurrency.get(currency)!;
@@ -384,7 +390,8 @@ export function DashboardPage() {
     goals,
     goalLogs: logs,
     goalWorkplaces: workplaces,
-    penalties: filteredPenalties,\n    outstandingByWorkplace: workplaceBalances.map((workplace) => ({
+    penalties: filteredPenalties,
+    outstandingByWorkplace: workplaceBalances.map((workplace) => ({
       id: workplace.id,
       name: workplace.name,
       currency: workplace.currency || "USD",
@@ -473,6 +480,20 @@ export function DashboardPage() {
           </Card>
         ))}
         {summaries.map((summary) => (
+          <Card key={`deductions-${summary.currency}`} className="p-5">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <p className="text-sm font-medium text-muted">Penalty deductions · {summary.currency}</p>
+                <p className="mt-2 font-display text-2xl font-bold tracking-tight">{formatMoney(summary.deductions, summary.currency)}</p>
+              </div>
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl stat-amber">
+                <ShieldAlert size={19} />
+              </span>
+            </div>
+            <Link to="/app/penalties" className="mt-3 inline-flex text-xs font-semibold text-brand-dark dark:text-brand">Review penalties</Link>
+          </Card>
+        ))}
+        {summaries.map((summary) => (
           <Card key={`owed-${summary.currency}`} className="p-5">
             <div className="flex items-start justify-between gap-2">
               <div>
@@ -521,7 +542,9 @@ export function DashboardPage() {
               {smartInsights.map((insight) => {
                 const Icon = insight.type === "goal"
                   ? Target
-                  : insight.type === "payment"
+                  : insight.type === "penalty"
+                    ? ShieldAlert
+                    : insight.type === "payment"
                     ? WalletCards
                     : insight.type === "activity"
                       ? Activity
