@@ -58,6 +58,7 @@ type WorkplaceFormValues = {
   payday_day_of_month: number | null;
   payday_offset_days: number | null;
   payment_notes: string | null;
+  penalty_rules: PenaltyRuleForm[];
 };
 
 function getLocalDateString() {
