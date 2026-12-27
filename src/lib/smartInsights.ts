@@ -22,7 +22,16 @@ export type InsightGoal = {
   end_date: string;
 };
 
-export type InsightPenalty = {\n  id: string;\n  workplace_id: string;\n  penalty_date: string;\n  amount: number;\n  currency: string;\n  status: "confirmed" | "disputed" | "reversed";\n};\n\nexport type WorkplaceOutstanding = {
+export type InsightPenalty = {
+  id: string;
+  workplace_id: string;
+  penalty_date: string;
+  amount: number;
+  currency: string;
+  status: "confirmed" | "disputed" | "reversed";
+};
+
+export type WorkplaceOutstanding = {
   id: string;
   name: string;
   currency: string;
@@ -47,7 +56,8 @@ type BuildSmartInsightsInput = {
   goals: InsightGoal[];
   goalLogs?: InsightDailyLog[];
   goalWorkplaces?: InsightWorkplace[];
-  outstandingByWorkplace: WorkplaceOutstanding[];\n  penalties?: InsightPenalty[];
+  outstandingByWorkplace: WorkplaceOutstanding[];
+  penalties?: InsightPenalty[];
   limit?: number;
 };
 
