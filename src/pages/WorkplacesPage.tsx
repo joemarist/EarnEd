@@ -482,6 +482,9 @@ function WorkplaceModal({
     String(item?.payday_offset_days ?? 7),
   );
   const [paymentNotes, setPaymentNotes] = useState(item?.payment_notes ?? "");
+  const [penaltyRules, setPenaltyRules] = useState<PenaltyRuleForm[]>([]);
+  const [loadingPenaltyRules, setLoadingPenaltyRules] = useState(Boolean(item));
+  const [penaltyRulesLoadFailed, setPenaltyRulesLoadFailed] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
