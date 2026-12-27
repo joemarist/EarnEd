@@ -140,6 +140,7 @@ export function buildSmartInsights({
   goalLogs,
   goalWorkplaces,
   outstandingByWorkplace,
+  penalties = [],
   limit = 5,
 }: BuildSmartInsightsInput): SmartInsight[] {
   const insights: SmartInsight[] = [];
