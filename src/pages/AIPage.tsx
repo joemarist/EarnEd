@@ -147,7 +147,7 @@ export function AIPage() {
           </div>
           <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50/70 p-4 text-sm leading-relaxed text-amber-950 dark:border-amber-900 dark:bg-amber-950/20 dark:text-amber-100">
             <p className="font-semibold">External AI processing</p>
-            <p className="mt-1">Your summary and chat question are sent through OpenRouter to Google Gemma 4. OpenRouter and the model provider process these inputs under their own terms and data practices, which may change. Do not type passwords, bank details, or other sensitive personal information. AI responses can be inaccurate, so verify important figures in your EarnEd records.</p>
+            <p className="mt-1">Your summary and chat question are sent through OpenRouter's free-model router, which may select an eligible model and provider. OpenRouter and the selected model provider process these inputs under their own terms and data practices, which may change. Do not type passwords, bank details, or other sensitive personal information. AI responses can be inaccurate, so verify important figures in your EarnEd records.</p>
           </div>
           {error && <p role="alert" className="mt-4 text-sm text-red-600 dark:text-red-300">{error}</p>}
           <Button className="mt-5 w-full sm:w-auto" onClick={() => void enableAI()} disabled={savingConsent}>
