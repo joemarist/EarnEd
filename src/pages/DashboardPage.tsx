@@ -60,7 +60,7 @@ type Payment = {
   payment_date: string;
 };
 
-type Goal = InsightGoal;
+type Goal = InsightGoal;\ntype PenaltyRecord = InsightPenalty & { period_start: string; period_end: string };
 
 type CurrencySummary = {
   currency: string;
@@ -109,7 +109,7 @@ function monthLabel(value: string) {
   });
 }
 
-function allocatePayments(logs: DailyLog[], payments: Payment[], workplace: Workplace) {
+function allocatePayments(logs: DailyLog[], payments: Payment[], workplace: Workplace, penalties: PenaltyRecord[]) {
   const workplaceLogs = logs
     .filter((log) =>
       log.workplace_id === workplace.id ||
@@ -121,6 +121,25 @@ function allocatePayments(logs: DailyLog[], payments: Payment[], workplace: Work
   const remainingByLog = new Map(
     workplaceLogs.map((log) => [log.id, Math.max(Number(log.income ?? 0), 0)])
   );
+
+  // Apply confirmed deductions to the exact pay period before allocating receipts.
+  const workplacePenalties = penalties
+    .filter((penalty) =>
+      penalty.status === "confirmed" &&
+      penalty.workplace_id === workplace.id
+    )
+    .sort((a, b) => a.penalty_date.localeCompare(b.penalty_date));
+  for (const penalty of workplacePenalties) {
+    let unapplied = Math.max(Number(penalty.amount ?? 0), 0);
+    for (const log of workplaceLogs) {
+      if (log.log_date < penalty.period_start || log.log_date > penalty.period_end) continue;
+      if (unapplied <= 0.005) break;
+      const remaining = remainingByLog.get(log.id) ?? 0;
+      const deduction = Math.min(remaining, unapplied);
+      remainingByLog.set(log.id, remaining - deduction);
+      unapplied -= deduction;
+    }
+  }
   const orderedPayments = payments
     .filter((payment) =>
       payment.workplace_id === workplace.id ||
@@ -157,7 +176,7 @@ export function DashboardPage() {
   const [logs, setLogs] = useState<DailyLog[]>([]);
   const [payments, setPayments] = useState<Payment[]>([]);
   const [goals, setGoals] = useState<Goal[]>([]);
-  const [penalties, setPenalties] = useState<InsightPenalty[]>([]);
+  const [penalties, setPenalties] = useState<PenaltyRecord[]>([]);
   const [workplaceFilter, setWorkplaceFilter] = useState("all");
   const [loading, setLoading] = useState(true);
   const [pageError, setPageError] = useState("");
@@ -198,7 +217,7 @@ export function DashboardPage() {
             .order("end_date", { ascending: true }),
           supabase
             .from("workplace_penalties")
-            .select("id, workplace_id, penalty_date, amount, currency, status")
+            .select("id, workplace_id, penalty_date, period_start, period_end, amount, currency, status")
             .eq("user_id", userData.user.id),
         ]);
 
@@ -213,7 +232,7 @@ export function DashboardPage() {
           setLogs((logResult.data ?? []) as DailyLog[]);
           setPayments((paymentResult.data ?? []) as Payment[]);
           setGoals((goalResult.data ?? []) as Goal[]);
-          setPenalties((penaltyResult.data ?? []) as InsightPenalty[]);
+          setPenalties((penaltyResult.data ?? []) as PenaltyRecord[]);
         }
       } catch (error) {
         if (active) {
@@ -330,7 +349,7 @@ export function DashboardPage() {
 
     for (const workplace of selectedWorkplaces) {
       const summary = ensure(workplace.currency || "USD");
-      summary.outstanding += allocatePayments(filteredLogs, filteredPayments, workplace).outstanding;
+      summary.outstanding += allocatePayments(filteredLogs, filteredPayments, workplace, filteredPenalties).outstanding;
     }
 
     return Array.from(byCurrency.values()).sort((a, b) => a.currency.localeCompare(b.currency));
@@ -341,7 +360,7 @@ export function DashboardPage() {
       log.workplace_id === workplace.id || (!log.workplace_id && log.workplace === workplace.name)
     );
     const earned = workplaceLogs.reduce((sum, log) => sum + Number(log.income ?? 0), 0);
-    const outstanding = allocatePayments(filteredLogs, filteredPayments, workplace).outstanding;
+    const outstanding = allocatePayments(filteredLogs, filteredPayments, workplace, filteredPenalties).outstanding;
     return { ...workplace, earned, outstanding };
   }).filter((workplace) => workplace.earned > 0 || workplace.outstanding > 0)
     .sort((a, b) => b.outstanding - a.outstanding), [selectedWorkplaces, filteredLogs, filteredPayments]);
