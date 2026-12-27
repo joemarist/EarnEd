@@ -36,7 +36,14 @@ type Workplace = {
   payment_notes: string | null;
 };
 
-type PenaltyRuleForm = {\n  id?: string;\n  name: string;\n  calculation_type: "fixed" | "per_class" | "percentage";\n  amount: number;\n};\n\ntype WorkplaceFormValues = {
+type PenaltyRuleForm = {
+  id?: string;
+  name: string;
+  calculation_type: "fixed" | "per_class" | "percentage";
+  amount: number;
+};
+
+type WorkplaceFormValues = {
   name: string;
   currency: string;
   rate: number;
