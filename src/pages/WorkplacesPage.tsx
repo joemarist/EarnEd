@@ -503,6 +503,7 @@ function WorkplaceModal({
         .order("created_at", { ascending: true });
       if (!active) return;
       if (rulesError) {
+        setPenaltyRulesLoadFailed(true);
         setError("Could not load this workplace's penalty rules: " + rulesError.message);
       } else {
         setPenaltyRules((data ?? []).map((rule) => ({
@@ -905,7 +906,7 @@ function WorkplaceModal({
               Cancel
             </Button>
 
-            <Button onClick={handleSave} disabled={saving}>
+            <Button onClick={handleSave} disabled={saving || loadingPenaltyRules || penaltyRulesLoadFailed}>
               {saving ? "Saving..." : "Save workplace"}
             </Button>
           </div>
