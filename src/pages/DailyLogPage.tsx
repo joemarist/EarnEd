@@ -6,8 +6,10 @@ import {
   Plus,
   RotateCcw,
   Search,
+  ShieldAlert,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router";
 import { Badge, Button, Card, Input, PageHeader, Select } from "../components/ui";
 import { supabase } from "../lib/supabase";
 
@@ -474,21 +476,28 @@ export function DailyLogPage() {
         title="Daily log"
         description="Track classes by workplace, with each entry preserving the rate used when it was saved."
         action={
-          <Button
-            disabled={workplaces.length === 0}
-            onClick={() => {
-              setSelectedDate(
-                `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, "0")}-${String(new Date().getDate()).padStart(2, "0")}`
-              );
-              setSelectedWorkplace(workplaces[0]?.name ?? "");
-              setClassCount("3");
-              setRemark("");
-              setSaveError("");
-              setAdding(true);
-            }}
-          >
-            <Plus size={16} /> Quick add
-          </Button>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <Link to="/app/penalties">
+              <Button variant="secondary" className="w-full sm:w-auto">
+                <ShieldAlert size={16} /> Record penalty
+              </Button>
+            </Link>
+            <Button
+              disabled={workplaces.length === 0}
+              onClick={() => {
+                setSelectedDate(
+                  `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, "0")}-${String(new Date().getDate()).padStart(2, "0")}`
+                );
+                setSelectedWorkplace(workplaces[0]?.name ?? "");
+                setClassCount("3");
+                setRemark("");
+                setSaveError("");
+                setAdding(true);
+              }}
+            >
+              <Plus size={16} /> Quick add
+            </Button>
+          </div>
         }
       />
       {pageError && (
