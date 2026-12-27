@@ -350,7 +350,6 @@ export function ReportsPage() {
         currency,
         ...summary,
         netExpected: Math.max(summary.earned - summary.deductions, 0),
-        netExpected: Math.max(summary.earned - summary.deductions, 0),
         averagePerClass: summary.classes > 0 ? summary.earned / summary.classes : 0,
         averageMonthly: months.length > 0 ? summary.earned / months.length : 0,
         highestMonth: summary.monthly.reduce(
@@ -450,6 +449,8 @@ export function ReportsPage() {
         row.currency,
         row.classes,
         row.earned.toFixed(2),
+        row.deductions.toFixed(2),
+        Math.max(row.earned - row.deductions, 0).toFixed(2),
         row.received.toFixed(2),
       ].map(csvCell).join(",")),
     ].join("\n");
@@ -468,7 +469,7 @@ export function ReportsPage() {
       <PageHeader
         eyebrow="Insights"
         title="Earnings reports"
-        description="Explore your recorded class income and payments received, using the same saved records as Daily Logs and Payments."
+        description="Explore gross class income, confirmed penalty deductions, net expected earnings, and payments received."
         action={
           <div className="flex flex-wrap gap-2 print:hidden">
             <Button variant="secondary" onClick={exportCsv} disabled={csvRows.length === 0 || invalidCustomRange}>
