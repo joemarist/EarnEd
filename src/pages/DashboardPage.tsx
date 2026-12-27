@@ -9,7 +9,7 @@ import {
   Lightbulb,
   Sparkles,
   Target,
-  TrendingUp,
+  TrendingUp,\n  ShieldAlert,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
@@ -27,7 +27,7 @@ import {
 } from "recharts";
 import { Button, Card, PageHeader, Select } from "../components/ui";
 import { supabase } from "../lib/supabase";
-import { buildSmartInsights, type InsightGoal, type SmartInsight } from "../lib/smartInsights";
+import { buildSmartInsights, type InsightGoal, type InsightPenalty, type SmartInsight } from "../lib/smartInsights";
 import { DashboardAiCoach } from "../components/DashboardAiCoach";
 
 type Workplace = {
@@ -154,7 +154,7 @@ export function DashboardPage() {
   const [workplaces, setWorkplaces] = useState<Workplace[]>([]);
   const [logs, setLogs] = useState<DailyLog[]>([]);
   const [payments, setPayments] = useState<Payment[]>([]);
-  const [goals, setGoals] = useState<Goal[]>([]);
+  const [goals, setGoals] = useState<Goal[]>([]);\n  const [penalties, setPenalties] = useState<InsightPenalty[]>([]);
   const [workplaceFilter, setWorkplaceFilter] = useState("all");
   const [loading, setLoading] = useState(true);
   const [pageError, setPageError] = useState("");
@@ -172,7 +172,7 @@ export function DashboardPage() {
           throw new Error("Please sign in to view your dashboard.");
         }
 
-        const [workplaceResult, logResult, paymentResult, goalResult] = await Promise.all([
+        const [workplaceResult, logResult, paymentResult, goalResult, penaltyResult] = await Promise.all([
           supabase
             .from("workplaces")
             .select("id, name, currency, archived")
@@ -193,18 +193,22 @@ export function DashboardPage() {
             .select("id, title, target_amount, currency, start_date, end_date")
             .eq("user_id", userData.user.id)
             .order("end_date", { ascending: true }),
+          supabase
+            .from("workplace_penalties")
+            .select("id, workplace_id, penalty_date, amount, currency, status")
+            .eq("user_id", userData.user.id),
         ]);
 
         if (workplaceResult.error) throw new Error(workplaceResult.error.message);
         if (logResult.error) throw new Error(logResult.error.message);
         if (paymentResult.error) throw new Error(paymentResult.error.message);
-        if (goalResult.error) throw new Error(goalResult.error.message);
+        if (goalResult.error) throw new Error(goalResult.error.message);\n        if (penaltyResult.error) throw new Error(penaltyResult.error.message);
 
         if (active) {
           setWorkplaces((workplaceResult.data ?? []) as Workplace[]);
           setLogs((logResult.data ?? []) as DailyLog[]);
           setPayments((paymentResult.data ?? []) as Payment[]);
-          setGoals((goalResult.data ?? []) as Goal[]);
+          setGoals((goalResult.data ?? []) as Goal[]);\n          setPenalties((penaltyResult.data ?? []) as InsightPenalty[]);
         }
       } catch (error) {
         if (active) {
@@ -256,6 +260,11 @@ export function DashboardPage() {
     [payments, workplaceFilter, workplaceById]
   );
 
+  const filteredPenalties = useMemo(
+    () => penalties.filter((penalty) => workplaceFilter === "all" || penalty.workplace_id === workplaceFilter),
+    [penalties, workplaceFilter]
+  );
+
   const months = useMemo(() => {
     const result: string[] = [];
     const start = new Date();
@@ -294,6 +303,15 @@ export function DashboardPage() {
       if (month) month.earned += income;
     }
 
+    for (const penalty of filteredPenalties) {
+      if (penalty.status !== "confirmed") continue;
+      const summary = ensure(penalty.currency || "USD");
+      const amount = Number(penalty.amount ?? 0);
+      if (monthKey(penalty.penalty_date) === currentMonth) summary.deductions += amount;
+      const month = summary.monthly.find((item) => item.month === monthKey(penalty.penalty_date));
+      if (month) month.deductions += amount;
+    }
+
     for (const payment of filteredPayments) {
       const currency = payment.currency || workplaceById.get(payment.workplace_id ?? "")?.currency || "USD";
       const summary = ensure(currency);
@@ -310,7 +328,7 @@ export function DashboardPage() {
     }
 
     return Array.from(byCurrency.values()).sort((a, b) => a.currency.localeCompare(b.currency));
-  }, [filteredLogs, filteredPayments, selectedWorkplaces, workplaceById, months, currentMonth, workplaces]);
+  }, [filteredLogs, filteredPayments, filteredPenalties, selectedWorkplaces, workplaceById, months, currentMonth, workplaces]);
 
   const workplaceBalances = useMemo(() => selectedWorkplaces.map((workplace) => {
     const workplaceLogs = filteredLogs.filter((log) =>
@@ -366,13 +384,13 @@ export function DashboardPage() {
     goals,
     goalLogs: logs,
     goalWorkplaces: workplaces,
-    outstandingByWorkplace: workplaceBalances.map((workplace) => ({
+    penalties: filteredPenalties,\n    outstandingByWorkplace: workplaceBalances.map((workplace) => ({
       id: workplace.id,
       name: workplace.name,
       currency: workplace.currency || "USD",
       outstanding: workplace.outstanding,
     })),
-  }), [today, filteredLogs, selectedWorkplaces, goals, logs, workplaces, workplaceBalances]);
+  }), [today, filteredLogs, selectedWorkplaces, goals, logs, workplaces, workplaceBalances, filteredPenalties]);
 
   if (loading) {
     return <div className="p-6 text-sm text-muted">Loading your dashboard...</div>;
