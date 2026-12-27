@@ -31,7 +31,7 @@ const primaryNav = [
   { to: "/app/goals", label: "Goals", icon: Goal },
   { to: "/app/ai-coach", label: "AI Coach", icon: BrainCircuit },
   { to: "/app/reports", label: "Reports", icon: BarChart3 },
-  { to: "/app/workplaces", label: "Workplaces", icon: BriefcaseBusiness },
+  { to: "/app/workplaces", label: "Workplaces", icon: BriefcaseBusiness },\n  { to: "/app/penalties", label: "Penalties", icon: ShieldAlert },
   { to: "/app/tutorials", label: "Tutorials & Tips", icon: BookOpen },
 ];
 
