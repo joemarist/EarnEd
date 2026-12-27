@@ -64,6 +64,7 @@ type ReportRow = {
   currency: string;
   classes: number;
   earned: number;
+  deductions: number;
   received: number;
 };
 
@@ -297,18 +298,20 @@ export function ReportsPage() {
   const reportByCurrency = useMemo(() => {
     const currencies = new Map<string, {
       earned: number;
+      deductions: number;
       received: number;
       classes: number;
-      monthly: Array<{ month: string; earned: number; received: number }>;
+      monthly: Array<{ month: string; earned: number; deductions: number; received: number }>;
     }>();
 
     const ensureCurrency = (currency: string) => {
       if (!currencies.has(currency)) {
         currencies.set(currency, {
           earned: 0,
+          deductions: 0,
           received: 0,
           classes: 0,
-          monthly: months.map((month) => ({ month, earned: 0, received: 0 })),
+          monthly: months.map((month) => ({ month, earned: 0, deductions: 0, received: 0 })),
         });
       }
       return currencies.get(currency)!;
@@ -346,6 +349,7 @@ export function ReportsPage() {
       .map(([currency, summary]) => ({
         currency,
         ...summary,
+        netExpected: Math.max(summary.earned - summary.deductions, 0),
         netExpected: Math.max(summary.earned - summary.deductions, 0),
         averagePerClass: summary.classes > 0 ? summary.earned / summary.classes : 0,
         averageMonthly: months.length > 0 ? summary.earned / months.length : 0,
