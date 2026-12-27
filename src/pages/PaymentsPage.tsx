@@ -80,7 +80,7 @@ type PeriodSummary = {
   received: number;
   payments: Payment[];
   balance: number;
-  status: "Paid" | "Partial" | "Unpaid" | "Upcoming";
+  status: "Paid" | "Adjusted" | "Partial" | "Unpaid" | "Upcoming";
 };
 
 function formatMoney(value: number, currency: string) {
@@ -288,13 +288,15 @@ function buildPeriodSummaries(
       const unappliedDeductions = calculateUnappliedDeduction(group.grossExpected, group.deductions);
       const balance = Math.max(expected - group.received, 0);
       const status: PeriodSummary["status"] =
-        expected > 0 && balance <= 0.005
-          ? "Paid"
+        expected <= 0 && (group.grossExpected > 0 || group.deductions > 0)
+          ? "Adjusted"
+          : expected > 0 && balance <= 0.005
+            ? "Paid"
           : group.received > 0
             ? "Partial"
             : group.dueDate > todayLocal()
-              ? "Upcoming"
-              : "Unpaid";
+                ? "Upcoming"
+                : "Unpaid";
       return { ...group, expected, unappliedDeductions, balance, status };
     })
     .sort((a, b) =>
@@ -598,7 +600,6 @@ export function PaymentsPage() {
   const kpiCards: Array<{ label: string; values: string[]; detail: string; Icon: typeof TrendingUp; warning: boolean }> = [
     { label: "Total earned from logs", values: earnedTotal, detail: "Uses saved Daily Logs income and historical class rates", Icon: TrendingUp, warning: false },
     { label: "Penalty deductions", values: deductionsTotal, detail: "Confirmed company penalties recorded for pay periods", Icon: ShieldAlert, warning: true },
-    { label: "Penalty deductions", values: deductionsTotal, detail: "Confirmed company penalties recorded for pay periods", Icon: ShieldAlert, warning: true },
     { label: "Payments received", values: receivedTotal, detail: payments.length + " payment record" + (payments.length === 1 ? "" : "s") + " saved", Icon: CalendarCheck, warning: false },
     { label: "Outstanding pay", values: outstandingTotal, detail: "Includes generated periods with unpaid balances", Icon: AlertCircle, warning: true },
   ];
@@ -697,6 +698,7 @@ export function PaymentsPage() {
             <Select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className="w-full">
               <option value="all">All statuses</option>
               <option value="paid">Paid</option>
+              <option value="adjusted">Adjusted (fully deducted)</option>
               <option value="partial">Partial</option>
               <option value="unpaid">Unpaid</option>
               <option value="upcoming">Upcoming</option>
@@ -775,7 +777,7 @@ export function PaymentsPage() {
                   </button>
                   {!isCollapsed && (
                     <div className="divide-y divide-line">
-                      {group.periods.filter((item) => item.status !== "Paid" || showSettledPeriods.includes(group.workplaceId)).map((item) => (
+                      {group.periods.filter((item) => !["Paid", "Adjusted"].includes(item.status) || showSettledPeriods.includes(group.workplaceId)).map((item) => (
                         <div key={item.key} className="min-w-0 p-4 sm:p-5">
                           <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                             <div className="min-w-0">
@@ -786,12 +788,9 @@ export function PaymentsPage() {
                               <p className="mt-1 text-xs text-muted">Expected payday: {displayDate(item.dueDate)}</p>
                               <p className="mt-1 text-xs text-muted">Gross {formatMoney(item.grossExpected, item.currency)} · Deductions {formatMoney(item.deductions, item.currency)} · Net {formatMoney(item.expected, item.currency)}</p>
                               {item.unappliedDeductions > 0.005 && <p className="mt-1 text-xs font-semibold text-amber-600">Unapplied deduction: {formatMoney(item.unappliedDeductions, item.currency)} (penalties exceed recorded gross income)</p>}
-                              <p className="mt-1 text-xs text-muted">Gross {formatMoney(item.grossExpected, item.currency)} · Deductions {formatMoney(item.deductions, item.currency)} · Net {formatMoney(item.expected, item.currency)}</p>
-                              {item.unappliedDeductions > 0.005 && <p className="mt-1 text-xs font-semibold text-amber-600">Unapplied deduction: {formatMoney(item.unappliedDeductions, item.currency)} (penalties exceed recorded gross income)</p>}
                             </div>
                             <div className="grid grid-cols-1 gap-2 rounded-xl bg-soft/50 p-3 text-sm min-[390px]:grid-cols-2 xl:grid-cols-4 min-[390px]:gap-3 lg:min-w-[420px]">
                               <div className="flex items-center justify-between gap-3 min-[390px]:block"><p className="text-[10px] uppercase tracking-wide text-muted">Net expected</p><p className="font-semibold min-[390px]:mt-1">{formatMoney(item.expected, item.currency)}</p></div>
-                              <div className="flex items-center justify-between gap-3 min-[390px]:block"><p className="text-[10px] uppercase tracking-wide text-muted">Penalty deductions</p><p className="font-semibold min-[390px]:mt-1">{formatMoney(item.deductions, item.currency)}</p></div>
                               <div className="flex items-center justify-between gap-3 min-[390px]:block"><p className="text-[10px] uppercase tracking-wide text-muted">Penalty deductions</p><p className="font-semibold min-[390px]:mt-1">{formatMoney(item.deductions, item.currency)}</p></div>
                               <div className="flex items-center justify-between gap-3 min-[390px]:block"><p className="text-[10px] uppercase tracking-wide text-muted">Received</p><p className="font-semibold min-[390px]:mt-1">{formatMoney(item.received, item.currency)}</p></div>
                               <div className="flex items-center justify-between gap-3 min-[390px]:block"><p className="text-[10px] uppercase tracking-wide text-muted">Balance</p><p className={`font-bold min-[390px]:mt-1 ${item.balance > 0.005 ? "text-amber-600" : "text-emerald-600"}`}>{formatMoney(item.balance, item.currency)}</p></div>
@@ -833,7 +832,7 @@ export function PaymentsPage() {
                           )}
                         </div>
                       ))}
-                      {group.periods.some((item) => item.status === "Paid") && (
+                      {group.periods.some((item) => item.status === "Paid" || item.status === "Adjusted") && (
                         <div className="border-t border-line bg-soft/30 p-3 sm:px-5">
                           <button
                             type="button"
@@ -844,7 +843,7 @@ export function PaymentsPage() {
                                 : [...previous, group.workplaceId])}
                             className="flex min-h-11 w-full items-center justify-between gap-3 rounded-xl px-3 text-left text-sm font-semibold text-muted transition hover:bg-soft hover:text-ink"
                           >
-                            <span>{showSettledPeriods.includes(group.workplaceId) ? "Hide settled periods" : `View settled periods (${group.periods.filter((item) => item.status === "Paid").length})`}</span>
+                            <span>{showSettledPeriods.includes(group.workplaceId) ? "Hide settled periods" : `View settled periods (${group.periods.filter((item) => item.status === "Paid" || item.status === "Adjusted").length})`}</span>
                             {showSettledPeriods.includes(group.workplaceId) ? <ChevronDown size={17} /> : <ChevronRight size={17} />}
                           </button>
                         </div>
