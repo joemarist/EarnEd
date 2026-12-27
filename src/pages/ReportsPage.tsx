@@ -50,7 +50,7 @@ type Payment = {
   payment_date: string;
 };
 
-type ReportRow = {
+type PenaltyReport = {\n  workplace_id: string;\n  penalty_date: string;\n  amount: number;\n  currency: string;\n  status: "confirmed" | "disputed" | "reversed";\n};\n\ntype ReportRow = {
   month: string;
   workplace: string;
   currency: string;
@@ -122,7 +122,7 @@ export function ReportsPage() {
   const today = dateKey(new Date());
   const [workplaces, setWorkplaces] = useState<Workplace[]>([]);
   const [logs, setLogs] = useState<DailyLog[]>([]);
-  const [payments, setPayments] = useState<Payment[]>([]);
+  const [payments, setPayments] = useState<Payment[]>([]);\n  const [penalties, setPenalties] = useState<PenaltyReport[]>([]);
   const [range, setRange] = useState("daily");
   const [workplaceFilter, setWorkplaceFilter] = useState("all");
   const [customStart, setCustomStart] = useState(() => dateKey(new Date(new Date().getFullYear(), new Date().getMonth() - 5, 1)));
@@ -146,7 +146,7 @@ export function ReportsPage() {
           throw new Error("Please sign in to view your reports.");
         }
 
-        const [workplaceResult, logResult, paymentResult] = await Promise.all([
+        const [workplaceResult, logResult, paymentResult, penaltyResult] = await Promise.all([
           supabase
             .from("workplaces")
             .select("id, name, currency, archived")
@@ -162,16 +162,20 @@ export function ReportsPage() {
             .select("id, workplace_id, workplace_name, amount, currency, payment_date")
             .eq("user_id", userData.user.id)
             .order("payment_date", { ascending: true }),
+          supabase
+            .from("workplace_penalties")
+            .select("workplace_id, penalty_date, amount, currency, status")
+            .eq("user_id", userData.user.id),
         ]);
 
         if (workplaceResult.error) throw new Error(workplaceResult.error.message);
         if (logResult.error) throw new Error(logResult.error.message);
-        if (paymentResult.error) throw new Error(paymentResult.error.message);
+        if (paymentResult.error) throw new Error(paymentResult.error.message);\n        if (penaltyResult.error) throw new Error(penaltyResult.error.message);
 
         if (active) {
           setWorkplaces((workplaceResult.data ?? []) as Workplace[]);
           setLogs((logResult.data ?? []) as DailyLog[]);
-          setPayments((paymentResult.data ?? []) as Payment[]);
+          setPayments((paymentResult.data ?? []) as Payment[]);\n          setPenalties((penaltyResult.data ?? []) as PenaltyReport[]);
         }
       } catch (error) {
         if (active) {
@@ -227,6 +231,13 @@ export function ReportsPage() {
     payment.payment_date <= selectedRange.end &&
     matchesWorkplace(payment.workplace_id, payment.workplace_name)
   ), [payments, selectedRange, workplaceFilter, workplaceById]);
+
+  const filteredPenalties = useMemo(() => penalties.filter((penalty) =>
+    penalty.status === "confirmed" &&
+    penalty.penalty_date >= selectedRange.start &&
+    penalty.penalty_date <= selectedRange.end &&
+    (workplaceFilter === "all" || penalty.workplace_id === workplaceFilter)
+  ), [penalties, selectedRange, workplaceFilter]);
   useEffect(() => {
     setDailyPage(1);
   }, [range, workplaceFilter, customStart, customEnd]);
@@ -302,6 +313,14 @@ export function ReportsPage() {
       if (month) month.earned += income;
     }
 
+    for (const penalty of filteredPenalties) {
+      const summary = ensureCurrency(penalty.currency || workplaceById.get(penalty.workplace_id)?.currency || "USD");
+      const amount = Number(penalty.amount ?? 0);
+      summary.deductions += amount;
+      const month = summary.monthly.find((item) => item.month === periodKey(penalty.penalty_date, range));
+      if (month) month.deductions += amount;
+    }
+
     for (const payment of filteredPayments) {
       const currency = payment.currency || workplaceById.get(payment.workplace_id ?? "")?.currency || "USD";
       const summary = ensureCurrency(currency);
@@ -316,14 +335,14 @@ export function ReportsPage() {
       .map(([currency, summary]) => ({
         currency,
         ...summary,
-        averagePerClass: summary.classes > 0 ? summary.earned / summary.classes : 0,
+        netExpected: Math.max(summary.earned - summary.deductions, 0),\n        averagePerClass: summary.classes > 0 ? summary.earned / summary.classes : 0,
         averageMonthly: months.length > 0 ? summary.earned / months.length : 0,
         highestMonth: summary.monthly.reduce(
           (best, item) => item.earned > best.earned ? item : best,
-          { month: "", earned: 0, received: 0 },
+          { month: "", earned: 0, deductions: 0, received: 0 },
         ),
       }));
-  }, [filteredLogs, filteredPayments, months, workplaceById, workplaces, range]);
+  }, [filteredLogs, filteredPayments, filteredPenalties, months, workplaceById, workplaces, range]);
 
   const workplaceRows = useMemo(() => {
     const rows = new Map<string, {
@@ -380,7 +399,7 @@ export function ReportsPage() {
     const ensureRow = (month: string, workplace: string, currency: string) => {
       const key = `${month}|${workplace}|${currency}`;
       if (!rows.has(key)) {
-        rows.set(key, { month, workplace, currency, classes: 0, earned: 0, received: 0 });
+        rows.set(key, { month, workplace, currency, classes: 0, earned: 0, deductions: 0, received: 0 });
       }
       return rows.get(key)!;
     };
@@ -391,6 +410,11 @@ export function ReportsPage() {
       row.classes += Number(log.classes ?? 0);
       row.earned += Number(log.income ?? 0);
     }
+    for (const penalty of filteredPenalties) {
+      const workplace = workplaceById.get(penalty.workplace_id);
+      const row = ensureRow(monthKey(penalty.penalty_date), workplace?.name ?? "Unknown workplace", penalty.currency || workplace?.currency || "USD");
+      row.deductions += Number(penalty.amount ?? 0);
+    }
     for (const payment of filteredPayments) {
       const workplace = workplaceById.get(payment.workplace_id ?? "");
       const row = ensureRow(monthKey(payment.payment_date), workplace?.name ?? payment.workplace_name, payment.currency || workplace?.currency || "USD");
@@ -399,11 +423,11 @@ export function ReportsPage() {
     return Array.from(rows.values()).sort((a, b) =>
       a.month.localeCompare(b.month) || a.workplace.localeCompare(b.workplace)
     );
-  }, [filteredLogs, filteredPayments, workplaceById, workplaces]);
+  }, [filteredLogs, filteredPayments, filteredPenalties, workplaceById, workplaces]);
 
   function exportCsv() {
     const content = [
-      ["Month", "Workplace", "Currency", "Classes", "Earned", "Payments received"].map(csvCell).join(","),
+      ["Month", "Workplace", "Currency", "Classes", "Gross earned", "Penalty deductions", "Net expected", "Payments received"].map(csvCell).join(","),
       ...csvRows.map((row) => [
         row.month,
         row.workplace,
@@ -496,7 +520,7 @@ export function ReportsPage() {
         )}
       </Card>
 
-      {filteredLogs.length === 0 && filteredPayments.length === 0 ? (
+      {filteredLogs.length === 0 && filteredPayments.length === 0 && filteredPenalties.length === 0 ? (
         <Card className="p-8 text-center">
           <TrendingUp className="mx-auto text-muted" size={30} />
           <h2 className="mt-3 font-bold">No report data for this period</h2>
@@ -518,7 +542,7 @@ export function ReportsPage() {
                     <TrendingUp size={19} />
                   </span>
                 </div>
-                <div className="mt-4 grid grid-cols-2 gap-3 border-t border-line pt-4">
+                <div className="mt-4 grid grid-cols-2 gap-3 border-t border-line pt-4">\n                  <div>\n                    <p className="text-xs text-muted">Penalty deductions</p>\n                    <p className="mt-1 font-bold">{formatMoney(summary.deductions, summary.currency)}</p>\n                  </div>\n                  <div>\n                    <p className="text-xs text-muted">Net expected</p>\n                    <p className="mt-1 font-bold">{formatMoney(summary.netExpected, summary.currency)}</p>\n                  </div>
                   <div>
                     <p className="text-xs text-muted">Payments received</p>
                     <p className="mt-1 font-bold">{formatMoney(summary.received, summary.currency)}</p>
@@ -587,7 +611,7 @@ export function ReportsPage() {
                     />
                     <Legend wrapperStyle={{ color: "var(--muted)" }} />
                     <Bar dataKey="earned" name="Earned" fill="#76BE3F" radius={[5, 5, 0, 0]} maxBarSize={28} />
-                    {range !== "daily" && range !== "weekly" && <Bar dataKey="received" name="Received" fill="#2F7D6D" radius={[5, 5, 0, 0]} maxBarSize={28} />}
+                    <Bar dataKey="deductions" name="Penalty deductions" fill="#D97757" radius={[5, 5, 0, 0]} maxBarSize={28} />\n                    {range !== "daily" && range !== "weekly" && <Bar dataKey="received" name="Received" fill="#2F7D6D" radius={[5, 5, 0, 0]} maxBarSize={28} />}
                   </BarChart>
                 </ResponsiveContainer>
               </div>
