@@ -7,11 +7,13 @@ import {
   Plus,
   RefreshCw,
   Search,
+  ShieldAlert,
   TrendingUp,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Badge, Button, Card, Input, PageHeader, Select } from "../components/ui";
-import { getPayPeriodForDate } from "../lib/paymentPeriods";\nimport { calculateNetExpected, calculateUnappliedDeduction } from "../lib/penalties";
+import { getPayPeriodForDate } from "../lib/paymentPeriods";
+import { calculateNetExpected, calculateUnappliedDeduction } from "../lib/penalties";
 import { supabase } from "../lib/supabase";
 import { downloadText } from "../lib/utils";
 
@@ -54,7 +56,16 @@ type Payment = {
   notes: string | null;
 };
 
-type Penalty = {\n  id: string;\n  workplace_id: string;\n  period_start: string;\n  period_end: string;\n  amount: number;\n  status: "confirmed" | "disputed" | "reversed";\n};\n\ntype PeriodSummary = {
+type Penalty = {
+  id: string;
+  workplace_id: string;
+  period_start: string;
+  period_end: string;
+  amount: number;
+  status: "confirmed" | "disputed" | "reversed";
+};
+
+type PeriodSummary = {
   key: string;
   workplaceId: string | null;
   workplace: string;
@@ -62,6 +73,9 @@ type Penalty = {\n  id: string;\n  workplace_id: string;\n  period_start: string
   start: string;
   end: string;
   dueDate: string;
+  grossExpected: number;
+  deductions: number;
+  unappliedDeductions: number;
   expected: number;
   received: number;
   payments: Payment[];
@@ -151,6 +165,7 @@ function buildPeriodSummaries(
   logs: DailyLog[],
   payments: Payment[],
   workplaces: Workplace[],
+  penalties: Penalty[],
 ): PeriodSummary[] {
   const groups = new Map<string, PeriodSummary>();
   const getGroup = (
@@ -168,6 +183,9 @@ function buildPeriodSummaries(
         start,
         end,
         dueDate: getPaymentDueDate(end, workplace),
+        grossExpected: 0,
+        deductions: 0,
+        unappliedDeductions: 0,
         expected: 0,
         received: 0,
         payments: [],
@@ -199,7 +217,7 @@ function buildPeriodSummaries(
         log.log_date <= payment.period_end,
       );
       if (legacyPayment) {
-        getGroup(workplace, legacyPayment.period_start, legacyPayment.period_end).expected +=
+        getGroup(workplace, legacyPayment.period_start, legacyPayment.period_end).grossExpected +=
           Math.max(Number(log.income ?? 0), 0);
       }
       continue;
@@ -248,6 +266,13 @@ function buildPeriodSummaries(
     getGroup(workplace, penalty.period_start, penalty.period_end).deductions += Math.max(Number(penalty.amount ?? 0), 0);
   }
 
+  for (const penalty of penalties) {
+    if (penalty.status !== "confirmed") continue;
+    const workplace = workplaces.find((item) => item.id === penalty.workplace_id);
+    if (!workplace) continue;
+    getGroup(workplace, penalty.period_start, penalty.period_end).deductions += Math.max(Number(penalty.amount ?? 0), 0);
+  }
+
   for (const payment of payments) {
     const workplace = workplaces.find((item) => item.id === payment.workplace_id) ??
       workplaces.find((item) => !payment.workplace_id && item.name === payment.workplace_name);
@@ -266,9 +291,11 @@ function buildPeriodSummaries(
 
   return Array.from(groups.values())
     .map((group) => {
-      const expected = calculateNetExpected(group.grossExpected, group.deductions);\n      const unappliedDeductions = calculateUnappliedDeduction(group.grossExpected, group.deductions);\n      const balance = Math.max(expected - group.received, 0);
+      const expected = calculateNetExpected(group.grossExpected, group.deductions);
+      const unappliedDeductions = calculateUnappliedDeduction(group.grossExpected, group.deductions);
+      const balance = Math.max(expected - group.received, 0);
       const status: PeriodSummary["status"] =
-        group.expected > 0 && balance <= 0.005
+        expected > 0 && balance <= 0.005
           ? "Paid"
           : group.received > 0
             ? "Partial"
@@ -285,7 +312,8 @@ function buildPeriodSummaries(
 export function PaymentsPage() {
   const [workplaces, setWorkplaces] = useState<Workplace[]>([]);
   const [logs, setLogs] = useState<DailyLog[]>([]);
-  const [payments, setPayments] = useState<Payment[]>([]);\n  const [penalties, setPenalties] = useState<Penalty[]>([]);
+  const [payments, setPayments] = useState<Payment[]>([]);
+  const [penalties, setPenalties] = useState<Penalty[]>([]);
   const [selected, setSelected] = useState("all");
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -329,16 +357,24 @@ export function PaymentsPage() {
             .select("id, workplace_id, workplace_name, period_start, period_end, amount, currency, payment_date, payment_method, reference_number, notes")
             .eq("user_id", sessionData.session.user.id)
             .order("payment_date", { ascending: false }),
+          supabase
+            .from("workplace_penalties")
+            .select("id, workplace_id, period_start, period_end, amount, status")
+            .eq("user_id", sessionData.session.user.id),
         ]);
 
         if (workplaceResult.error) throw new Error(workplaceResult.error.message);
         if (logResult.error) throw new Error(logResult.error.message);
-        if (paymentResult.error) throw new Error(paymentResult.error.message);\n        if (penaltyResult.error) throw new Error(penaltyResult.error.message);
+        if (paymentResult.error) throw new Error(paymentResult.error.message);
+        if (penaltyResult.error) throw new Error(penaltyResult.error.message);
+        if (penaltyResult.error) throw new Error(penaltyResult.error.message);
 
         if (active) {
           setWorkplaces((workplaceResult.data ?? []) as Workplace[]);
           setLogs((logResult.data ?? []) as DailyLog[]);
-          setPayments((paymentResult.data ?? []) as Payment[]);\n          setPenalties((penaltyResult.data ?? []) as Penalty[]);
+          setPayments((paymentResult.data ?? []) as Payment[]);
+          setPenalties((penaltyResult.data ?? []) as Penalty[]);
+          setPenalties((penaltyResult.data ?? []) as Penalty[]);
         }
       } catch (error) {
         if (active) {
@@ -354,8 +390,8 @@ export function PaymentsPage() {
   }, [reloadKey]);
 
   const periodSummaries = useMemo(
-    () => buildPeriodSummaries(logs, payments, workplaces),
-    [logs, payments, workplaces],
+    () => buildPeriodSummaries(logs, payments, workplaces, penalties),
+    [logs, payments, workplaces, penalties],
   );
 
   const filteredPeriods = useMemo(() => {
@@ -424,14 +460,26 @@ export function PaymentsPage() {
         "USD";
       add(currency, "earned", Math.max(Number(log.income ?? 0), 0));
     }
-    for (const penalty of penalties) {\n      if (penalty.status !== "confirmed") continue;\n      const currency = workplaces.find((item) => item.id === penalty.workplace_id)?.currency ?? "USD";\n      add(currency, "deductions", Number(penalty.amount ?? 0));\n    }\n    for (const payment of payments) add(payment.currency || "USD", "received", Number(payment.amount ?? 0));
+    for (const penalty of penalties) {
+      if (penalty.status !== "confirmed") continue;
+      const currency = workplaces.find((item) => item.id === penalty.workplace_id)?.currency ?? "USD";
+      add(currency, "deductions", Number(penalty.amount ?? 0));
+    }
+    for (const penalty of penalties) {
+      if (penalty.status !== "confirmed") continue;
+      const currency = workplaces.find((item) => item.id === penalty.workplace_id)?.currency ?? "USD";
+      add(currency, "deductions", Number(penalty.amount ?? 0));
+    }
+    for (const payment of payments) add(payment.currency || "USD", "received", Number(payment.amount ?? 0));
     for (const period of periodSummaries) add(period.currency, "outstanding", period.balance);
 
     return Array.from(totals.entries()).sort(([a], [b]) => a.localeCompare(b));
   }, [logs, payments, workplaces, periodSummaries, penalties]);
 
   const earnedTotal = totalsByCurrency.map(([currency, totals]) => formatMoney(totals.earned, currency));
-  const deductionsTotal = totalsByCurrency.map(([currency, totals]) => formatMoney(totals.deductions, currency));\n  const receivedTotal = totalsByCurrency.map(([currency, totals]) => formatMoney(totals.received, currency));
+  const deductionsTotal = totalsByCurrency.map(([currency, totals]) => formatMoney(totals.deductions, currency));
+  const deductionsTotal = totalsByCurrency.map(([currency, totals]) => formatMoney(totals.deductions, currency));
+  const receivedTotal = totalsByCurrency.map(([currency, totals]) => formatMoney(totals.received, currency));
   const outstandingTotal = totalsByCurrency.map(([currency, totals]) => formatMoney(totals.outstanding, currency));
 
   function openRecordModal(period: PeriodSummary) {
@@ -485,9 +533,18 @@ export function PaymentsPage() {
           .eq("user_id", signedInUser.id)
           .eq("period_start", recordingPeriod.start)
           .eq("period_end", recordingPeriod.end),
+        supabase.from("workplace_penalties")
+          .select("amount")
+          .eq("user_id", signedInUser.id)
+          .eq("workplace_id", workplace.id)
+          .eq("period_start", recordingPeriod.start)
+          .eq("period_end", recordingPeriod.end)
+          .eq("status", "confirmed"),
       ]);
       if (latestLogsResult.error) throw new Error(latestLogsResult.error.message);
-      if (latestPaymentsResult.error) throw new Error(latestPaymentsResult.error.message);\n      if (latestPenaltiesResult.error) throw new Error(latestPenaltiesResult.error.message);
+      if (latestPaymentsResult.error) throw new Error(latestPaymentsResult.error.message);
+      if (latestPenaltiesResult.error) throw new Error(latestPenaltiesResult.error.message);
+      if (latestPenaltiesResult.error) throw new Error(latestPenaltiesResult.error.message);
 
       const latestLogs = (latestLogsResult.data ?? []) as DailyLog[];
       const latestPayments = (latestPaymentsResult.data ?? []) as Payment[];
@@ -497,7 +554,9 @@ export function PaymentsPage() {
           : total, 0);
       const latestReceived = latestPayments.reduce((total, payment) =>
         sameWorkplace(payment, workplace) ? total + Number(payment.amount ?? 0) : total, 0);
-      const latestDeductions = (latestPenaltiesResult.data ?? []).reduce((sum, item) => sum + Number(item.amount ?? 0), 0);\n      const latestNetExpected = calculateNetExpected(latestExpected, latestDeductions);\n      const latestRemaining = Math.max(latestNetExpected - latestReceived, 0);
+      const latestDeductions = (latestPenaltiesResult.data ?? []).reduce((sum, item) => sum + Number(item.amount ?? 0), 0);
+      const latestNetExpected = calculateNetExpected(latestExpected, latestDeductions);
+      const latestRemaining = Math.max(latestNetExpected - latestReceived, 0);
 
       if (latestNetExpected <= 0) throw new Error("No net income remains in this pay period after confirmed penalties.");
       if (latestRemaining <= 0.005) throw new Error("This pay period has already been fully paid.");
@@ -540,6 +599,8 @@ export function PaymentsPage() {
         item.start,
         item.end,
         item.currency,
+        item.grossExpected.toFixed(2),
+        item.deductions.toFixed(2),
         item.expected.toFixed(2),
         item.received.toFixed(2),
         item.balance.toFixed(2),
@@ -551,7 +612,9 @@ export function PaymentsPage() {
 
   const kpiCards: Array<{ label: string; values: string[]; detail: string; Icon: typeof TrendingUp; warning: boolean }> = [
     { label: "Total earned from logs", values: earnedTotal, detail: "Uses saved Daily Logs income and historical class rates", Icon: TrendingUp, warning: false },
-    { label: "Penalty deductions", values: deductionsTotal, detail: "Confirmed company penalties recorded for pay periods", Icon: ShieldAlert, warning: true },\n    { label: "Payments received", values: receivedTotal, detail: payments.length + " payment record" + (payments.length === 1 ? "" : "s") + " saved", Icon: CalendarCheck, warning: false },
+    { label: "Penalty deductions", values: deductionsTotal, detail: "Confirmed company penalties recorded for pay periods", Icon: ShieldAlert, warning: true },
+    { label: "Penalty deductions", values: deductionsTotal, detail: "Confirmed company penalties recorded for pay periods", Icon: ShieldAlert, warning: true },
+    { label: "Payments received", values: receivedTotal, detail: payments.length + " payment record" + (payments.length === 1 ? "" : "s") + " saved", Icon: CalendarCheck, warning: false },
     { label: "Outstanding pay", values: outstandingTotal, detail: "Includes generated periods with unpaid balances", Icon: AlertCircle, warning: true },
   ];
 
@@ -712,7 +775,11 @@ export function PaymentsPage() {
                         <p className="break-all text-right text-sm font-semibold sm:text-left sm:mt-1">{formatMoney(group.expected, group.currency)}</p>
                       </div>
                       <div className="flex min-w-0 items-center justify-between gap-3 rounded-xl border border-line/70 bg-surface px-3 py-3 sm:block sm:py-2">
-                        <p className="text-[10px] uppercase tracking-wide text-muted">Deductions</p>\n                        <p className="break-all text-right text-sm font-semibold sm:mt-1 sm:text-left">{formatMoney(group.periods.reduce((sum, period) => sum + period.deductions, 0), group.currency)}</p>\n                      </div>\n                      <div className="flex min-w-0 items-center justify-between gap-3 rounded-xl border border-line/70 bg-surface px-3 py-3 sm:block sm:py-2">\n                        <p className="text-[10px] uppercase tracking-wide text-muted">Received</p>
+                        <p className="text-[10px] uppercase tracking-wide text-muted">Deductions</p>
+                        <p className="break-all text-right text-sm font-semibold sm:mt-1 sm:text-left">{formatMoney(group.periods.reduce((sum, period) => sum + period.deductions, 0), group.currency)}</p>
+                      </div>
+                      <div className="flex min-w-0 items-center justify-between gap-3 rounded-xl border border-line/70 bg-surface px-3 py-3 sm:block sm:py-2">
+                        <p className="text-[10px] uppercase tracking-wide text-muted">Received</p>
                         <p className="break-all text-right text-sm font-semibold sm:mt-1 sm:text-left">{formatMoney(group.received, group.currency)}</p>
                       </div>
                       <div className="flex min-w-0 items-center justify-between gap-3 rounded-xl border border-line/70 bg-surface px-3 py-3 sm:block sm:py-2">
@@ -731,11 +798,17 @@ export function PaymentsPage() {
                                 <p className="break-words text-sm font-semibold leading-snug sm:text-base">{displayDate(item.start)} – {displayDate(item.end)}</p>
                                 <Badge status={item.status.toLowerCase()}>{item.status}</Badge>
                               </div>
-                              <p className="mt-1 text-xs text-muted">Expected payday: {displayDate(item.dueDate)}</p>\n                              <p className="mt-1 text-xs text-muted">Gross {formatMoney(item.grossExpected, item.currency)} · Deductions {formatMoney(item.deductions, item.currency)} · Net {formatMoney(item.expected, item.currency)}</p>\n                              {item.unappliedDeductions > 0.005 && <p className="mt-1 text-xs font-semibold text-amber-600">Unapplied deduction: {formatMoney(item.unappliedDeductions, item.currency)} (penalties exceed recorded gross income)</p>}
+                              <p className="mt-1 text-xs text-muted">Expected payday: {displayDate(item.dueDate)}</p>
+                              <p className="mt-1 text-xs text-muted">Gross {formatMoney(item.grossExpected, item.currency)} · Deductions {formatMoney(item.deductions, item.currency)} · Net {formatMoney(item.expected, item.currency)}</p>
+                              {item.unappliedDeductions > 0.005 && <p className="mt-1 text-xs font-semibold text-amber-600">Unapplied deduction: {formatMoney(item.unappliedDeductions, item.currency)} (penalties exceed recorded gross income)</p>}
+                              <p className="mt-1 text-xs text-muted">Gross {formatMoney(item.grossExpected, item.currency)} · Deductions {formatMoney(item.deductions, item.currency)} · Net {formatMoney(item.expected, item.currency)}</p>
+                              {item.unappliedDeductions > 0.005 && <p className="mt-1 text-xs font-semibold text-amber-600">Unapplied deduction: {formatMoney(item.unappliedDeductions, item.currency)} (penalties exceed recorded gross income)</p>}
                             </div>
                             <div className="grid grid-cols-1 gap-2 rounded-xl bg-soft/50 p-3 text-sm min-[390px]:grid-cols-2 xl:grid-cols-4 min-[390px]:gap-3 lg:min-w-[420px]">
                               <div className="flex items-center justify-between gap-3 min-[390px]:block"><p className="text-[10px] uppercase tracking-wide text-muted">Net expected</p><p className="font-semibold min-[390px]:mt-1">{formatMoney(item.expected, item.currency)}</p></div>
-                              <div className="flex items-center justify-between gap-3 min-[390px]:block"><p className="text-[10px] uppercase tracking-wide text-muted">Penalty deductions</p><p className="font-semibold min-[390px]:mt-1">{formatMoney(item.deductions, item.currency)}</p></div>\n                              <div className="flex items-center justify-between gap-3 min-[390px]:block"><p className="text-[10px] uppercase tracking-wide text-muted">Received</p><p className="font-semibold min-[390px]:mt-1">{formatMoney(item.received, item.currency)}</p></div>
+                              <div className="flex items-center justify-between gap-3 min-[390px]:block"><p className="text-[10px] uppercase tracking-wide text-muted">Penalty deductions</p><p className="font-semibold min-[390px]:mt-1">{formatMoney(item.deductions, item.currency)}</p></div>
+                              <div className="flex items-center justify-between gap-3 min-[390px]:block"><p className="text-[10px] uppercase tracking-wide text-muted">Penalty deductions</p><p className="font-semibold min-[390px]:mt-1">{formatMoney(item.deductions, item.currency)}</p></div>
+                              <div className="flex items-center justify-between gap-3 min-[390px]:block"><p className="text-[10px] uppercase tracking-wide text-muted">Received</p><p className="font-semibold min-[390px]:mt-1">{formatMoney(item.received, item.currency)}</p></div>
                               <div className="flex items-center justify-between gap-3 min-[390px]:block"><p className="text-[10px] uppercase tracking-wide text-muted">Balance</p><p className={`font-bold min-[390px]:mt-1 ${item.balance > 0.005 ? "text-amber-600" : "text-emerald-600"}`}>{formatMoney(item.balance, item.currency)}</p></div>
                             </div>
                           </div>
