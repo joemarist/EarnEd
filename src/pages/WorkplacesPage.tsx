@@ -36,7 +36,7 @@ type Workplace = {
   payment_notes: string | null;
 };
 
-type WorkplaceFormValues = {
+type PenaltyRuleForm = {\n  id?: string;\n  name: string;\n  calculation_type: "fixed" | "per_class" | "percentage";\n  amount: number;\n};\n\ntype WorkplaceFormValues = {
   name: string;
   currency: string;
   rate: number;
@@ -147,6 +147,7 @@ export function WorkplacesPage() {
       payment_notes: values.payment_notes,
     };
 
+    let savedWorkplace: Workplace;
     if (existingItem) {
       const { data, error } = await supabase
         .from("workplaces")
@@ -157,9 +158,9 @@ export function WorkplacesPage() {
         .single();
 
       if (error) return error.message;
-
+      savedWorkplace = data as Workplace;
       setItems((previous) =>
-        previous.map((item) => (item.id === existingItem.id ? data : item)),
+        previous.map((item) => (item.id === existingItem.id ? savedWorkplace : item)),
       );
     } else {
       const { data, error } = await supabase
@@ -172,8 +173,31 @@ export function WorkplacesPage() {
         .single();
 
       if (error) return error.message;
+      savedWorkplace = data as Workplace;
+      setItems((previous) => [...previous, savedWorkplace]);
+    }
 
-      setItems((previous) => [...previous, data]);
+    const { error: deactivateError } = await supabase
+      .from("workplace_penalty_rules")
+      .update({ is_active: false })
+      .eq("user_id", userData.user.id)
+      .eq("workplace_id", savedWorkplace.id);
+    if (deactivateError) return deactivateError.message;
+
+    if (values.penalty_rules.length > 0) {
+      const rulesToSave = values.penalty_rules.map((rule) => ({
+        ...(rule.id ? { id: rule.id } : {}),
+        user_id: userData.user.id,
+        workplace_id: savedWorkplace.id,
+        name: rule.name.trim(),
+        calculation_type: rule.calculation_type,
+        amount: rule.amount,
+        is_active: true,
+      }));
+      const { error: rulesError } = await supabase
+        .from("workplace_penalty_rules")
+        .upsert(rulesToSave, { onConflict: "id" });
+      if (rulesError) return rulesError.message;
     }
 
     return null;
@@ -453,6 +477,36 @@ function WorkplaceModal({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
+  useEffect(() => {
+    let active = true;
+    async function loadPenaltyRules() {
+      if (!item) {
+        setLoadingPenaltyRules(false);
+        return;
+      }
+      const { data, error: rulesError } = await supabase
+        .from("workplace_penalty_rules")
+        .select("id, name, calculation_type, amount")
+        .eq("workplace_id", item.id)
+        .eq("is_active", true)
+        .order("created_at", { ascending: true });
+      if (!active) return;
+      if (rulesError) {
+        setError("Could not load this workplace's penalty rules: " + rulesError.message);
+      } else {
+        setPenaltyRules((data ?? []).map((rule) => ({
+          id: rule.id,
+          name: rule.name,
+          calculation_type: rule.calculation_type,
+          amount: Number(rule.amount),
+        })));
+      }
+      setLoadingPenaltyRules(false);
+    }
+    loadPenaltyRules();
+    return () => { active = false; };
+  }, [item?.id]);
+
   const isWeeklySchedule = schedule === "Weekly" || schedule === "Bi-weekly";
   const selectedCutoffDay = weekdays.find(
     (day) => day.value === Number(cutoffDay),
@@ -497,6 +551,16 @@ function WorkplaceModal({
 
     if (!rateEffective) {
       setError("Please select when this rate becomes effective.");
+      return;
+    }
+
+    if (penaltyRules.some((rule) =>
+      !rule.name.trim() ||
+      !Number.isFinite(Number(rule.amount)) ||
+      Number(rule.amount) <= 0 ||
+      (rule.calculation_type === "percentage" && Number(rule.amount) > 100)
+    )) {
+      setError("Each penalty rule needs a name and a valid amount. Percentage rules must be 100% or less.");
       return;
     }
 
@@ -769,6 +833,36 @@ function WorkplaceModal({
                 </label>
               </div>
             )}
+
+            <details className="sm:col-span-2 rounded-xl border border-line p-4">
+              <summary className="cursor-pointer list-none text-sm font-semibold">
+                Advanced options · Penalty rules
+                <span className="mt-1 block text-xs font-normal text-muted">Set company penalty amounts once so EarnEd can calculate them when you record a penalty.</span>
+              </summary>
+              <div className="mt-4 space-y-3">
+                {loadingPenaltyRules ? (
+                  <p className="text-xs text-muted">Loading saved penalty rules...</p>
+                ) : penaltyRules.length === 0 ? (
+                  <p className="rounded-lg bg-soft p-3 text-xs text-muted">No rules configured. You can still record one-time custom penalties from the Penalties page.</p>
+                ) : null}
+                {penaltyRules.map((rule, index) => (
+                  <div key={rule.id ?? `new-${index}`} className="grid gap-2 rounded-xl bg-soft/70 p-3 sm:grid-cols-[minmax(0,1fr)_minmax(130px,0.8fr)_minmax(100px,0.6fr)_auto]">
+                    <Input value={rule.name} onChange={(event) => setPenaltyRules((previous) => previous.map((item, itemIndex) => itemIndex === index ? { ...item, name: event.target.value } : item))} placeholder="e.g. Late cancellation" aria-label="Penalty rule name" />
+                    <Select value={rule.calculation_type} onChange={(event) => setPenaltyRules((previous) => previous.map((item, itemIndex) => itemIndex === index ? { ...item, calculation_type: event.target.value as PenaltyRuleForm["calculation_type"] } : item))} className="w-full">
+                      <option value="fixed">Fixed amount</option>
+                      <option value="per_class">Per affected class</option>
+                      <option value="percentage">% of session income</option>
+                    </Select>
+                    <Input type="number" min="0.01" step="0.01" max={rule.calculation_type === "percentage" ? "100" : undefined} value={String(rule.amount)} onChange={(event) => setPenaltyRules((previous) => previous.map((item, itemIndex) => itemIndex === index ? { ...item, amount: Number(event.target.value) } : item))} aria-label="Penalty rule amount" />
+                    <Button type="button" variant="ghost" className="min-h-10 px-3 text-xs" onClick={() => setPenaltyRules((previous) => previous.filter((_, itemIndex) => itemIndex !== index))}>Remove</Button>
+                  </div>
+                ))}
+                <Button type="button" variant="secondary" className="min-h-10 w-full sm:w-auto" onClick={() => setPenaltyRules((previous) => [...previous, { name: "", calculation_type: "fixed", amount: 1 }])}>
+                  <Plus size={15} /> Add penalty rule
+                </Button>
+                <p className="text-xs leading-relaxed text-muted">Fixed amount applies once. Per affected class uses the matching Daily Log's class count. Percentage uses the matching Daily Log's income. Saved penalties keep their original rule and amount even if you edit these settings later.</p>
+              </div>
+            </details>
 
             <label className="text-sm font-semibold sm:col-span-2">
               Payment notes (optional)
