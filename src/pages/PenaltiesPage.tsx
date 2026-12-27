@@ -10,6 +10,7 @@ type Workplace = {
   id: string;
   name: string;
   currency: string;
+  rate: number;
   schedule: string;
   cutoff_day_of_week: number | null;
   cutoff_rule: string;
@@ -114,7 +115,7 @@ export function PenaltiesPage() {
         if (userError || !userData.user) throw new Error("Please sign in to manage penalties.");
         const [workplaceResult, ruleResult, logResult, periodResult, penaltyResult] = await Promise.all([
           supabase.from("workplaces")
-            .select("id, name, currency, schedule, cutoff_day_of_week, cutoff_rule, pay_cycle_anchor_date, payday_type, payday_day_of_week, payday_day_of_month, payday_offset_days, archived")
+            .select("id, name, currency, rate, schedule, cutoff_day_of_week, cutoff_rule, pay_cycle_anchor_date, payday_type, payday_day_of_week, payday_day_of_month, payday_offset_days, archived")
             .eq("user_id", userData.user.id).order("created_at", { ascending: true }),
           supabase.from("workplace_penalty_rules")
             .select("id, workplace_id, name, calculation_type, amount, is_active")
@@ -161,7 +162,7 @@ export function PenaltiesPage() {
     (item.workplace_id === workplaceId || (!item.workplace_id && item.workplace === workplace?.name)),
   );
   const affectedClasses = Math.max(Number(classesAffected) || 0, 0);
-  const affectedIncome = matchingLog ? Number(matchingLog.income ?? 0) : 0;
+  const affectedIncome = matchingLog ? Number(matchingLog.income ?? 0) : affectedClasses * Number(workplace?.rate ?? 0);
   const calculationType = selectedRule?.calculation_type ?? "custom";
   const calculatedAmount = calculatePenaltyAmount({
     calculationType,
@@ -180,7 +181,7 @@ export function PenaltiesPage() {
 
   useEffect(() => {
     if (selectedRule) setReason(selectedRule.name);
-    else if (ruleId === "custom" && !reason) setReason("Other / custom penalty");
+    else setReason("Other / custom penalty");
   }, [ruleId, selectedRule?.id]);
 
   useEffect(() => {
@@ -211,10 +212,6 @@ export function PenaltiesPage() {
       return;
     }
     if (calculatedAmount <= 0) { setError("The calculated penalty must be greater than zero. Check the rule, affected classes, or custom amount."); return; }
-    if (selectedRule && selectedRule.calculation_type !== "fixed" && !matchingLog) {
-      setError("No Daily Log was found for this workplace and date. Add the log first, or use a custom amount if the company gave you a specific deduction.");
-      return;
-    }
 
     setSaving(true);
     setError("");
@@ -307,13 +304,13 @@ export function PenaltiesPage() {
               {selectedRule?.calculation_type === "per_class" && (
                 <label className="text-sm font-semibold">Affected classes
                   <Input type="number" min="1" step="1" value={classesAffected} onChange={(event) => setClassesAffected(event.target.value)} className="mt-2" />
-                  <span className="mt-1 block text-xs font-normal text-muted">{matchingLog ? `Prefilled from ${matchingLog.classes} classes in Daily Logs.` : "Enter the affected class count."}</span>
+                  <span className="mt-1 block text-xs font-normal text-muted">{matchingLog ? `Prefilled from ${matchingLog.classes} classes in Daily Logs.` : "Enter the affected class count; EarnEd will use it with this rule."}</span>
                 </label>
               )}
               {selectedRule?.calculation_type === "percentage" && (
                 <div className="rounded-xl bg-soft p-3 text-sm sm:col-span-2">
                   <p className="font-semibold">{selectedRule.amount}% of affected session income</p>
-                  <p className="mt-1 text-xs text-muted">{matchingLog ? `Daily Log income: ${money(affectedIncome, workplace?.currency ?? "USD")}` : "A matching Daily Log is required for percentage calculations."}</p>
+                  <p className="mt-1 text-xs text-muted">{matchingLog ? `Daily Log income: ${money(affectedIncome, workplace?.currency ?? "USD")}` : `Estimated from ${classesAffected || 0} affected class(es) × current workplace rate (${money(Number(workplace?.rate ?? 0), workplace?.currency ?? "USD")}).`}</p>
                 </div>
               )}
               {ruleId === "custom" && (
