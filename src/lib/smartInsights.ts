@@ -22,7 +22,7 @@ export type InsightGoal = {
   end_date: string;
 };
 
-export type WorkplaceOutstanding = {
+export type InsightPenalty = {\n  id: string;\n  workplace_id: string;\n  penalty_date: string;\n  amount: number;\n  currency: string;\n  status: "confirmed" | "disputed" | "reversed";\n};\n\nexport type WorkplaceOutstanding = {
   id: string;
   name: string;
   currency: string;
@@ -31,7 +31,7 @@ export type WorkplaceOutstanding = {
 
 export type SmartInsight = {
   id: string;
-  type: "income_trend" | "projection" | "workplace" | "goal" | "payment" | "activity";
+  type: "income_trend" | "projection" | "workplace" | "goal" | "payment" | "activity" | "penalty";
   title: string;
   description: string;
   evidence: string;
@@ -47,7 +47,7 @@ type BuildSmartInsightsInput = {
   goals: InsightGoal[];
   goalLogs?: InsightDailyLog[];
   goalWorkplaces?: InsightWorkplace[];
-  outstandingByWorkplace: WorkplaceOutstanding[];
+  outstandingByWorkplace: WorkplaceOutstanding[];\n  penalties?: InsightPenalty[];
   limit?: number;
 };
 
@@ -288,6 +288,27 @@ export function buildSmartInsights({
         tone: activityChange >= 0 ? "positive" : "caution",
       });
     }
+  }
+
+  const confirmedPenaltyTotals = new Map<string, number>();
+  for (const penalty of penalties) {
+    if (penalty.status !== "confirmed" || penalty.penalty_date.slice(0, 7) !== today.slice(0, 7)) continue;
+    confirmedPenaltyTotals.set(
+      penalty.currency || "USD",
+      (confirmedPenaltyTotals.get(penalty.currency || "USD") ?? 0) + Math.max(Number(penalty.amount ?? 0), 0),
+    );
+  }
+  for (const [currency, amount] of confirmedPenaltyTotals) {
+    insights.push({
+      id: `penalty-deductions-${currency}`,
+      type: "penalty",
+      title: "Company penalties reduced your net expected pay",
+      description: "Confirmed penalties are included in payment reconciliation. Your original Daily Log income remains unchanged.",
+      evidence: `${money(amount, currency)} in confirmed penalties recorded this month`,
+      actionLabel: "Review penalties",
+      actionHref: "/app/penalties",
+      tone: "caution",
+    });
   }
 
   const toneRank = { caution: 0, neutral: 1, positive: 2 };
