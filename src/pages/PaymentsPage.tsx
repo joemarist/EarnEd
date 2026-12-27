@@ -76,6 +76,7 @@ type PeriodSummary = {
   grossExpected: number;
   deductions: number;
   unappliedDeductions: number;
+  overpayment: number;
   expected: number;
   received: number;
   payments: Payment[];
@@ -186,6 +187,7 @@ function buildPeriodSummaries(
         grossExpected: 0,
         deductions: 0,
         unappliedDeductions: 0,
+        overpayment: 0,
         expected: 0,
         received: 0,
         payments: [],
@@ -287,6 +289,7 @@ function buildPeriodSummaries(
       const expected = calculateNetExpected(group.grossExpected, group.deductions);
       const unappliedDeductions = calculateUnappliedDeduction(group.grossExpected, group.deductions);
       const balance = Math.max(expected - group.received, 0);
+      const overpayment = Math.max(group.received - expected, 0);
       const status: PeriodSummary["status"] =
         expected <= 0 && (group.grossExpected > 0 || group.deductions > 0)
           ? "Adjusted"
@@ -297,7 +300,7 @@ function buildPeriodSummaries(
             : group.dueDate > todayLocal()
                 ? "Upcoming"
                 : "Unpaid";
-      return { ...group, expected, unappliedDeductions, balance, status };
+      return { ...group, expected, unappliedDeductions, overpayment, balance, status };
     })
     .sort((a, b) =>
       b.end.localeCompare(a.end) || a.workplace.localeCompare(b.workplace),
@@ -422,6 +425,7 @@ export function PaymentsPage() {
         expected: group.periods.reduce((sum, period) => sum + period.expected, 0),
         received: group.periods.reduce((sum, period) => sum + period.received, 0),
         outstanding: group.periods.reduce((sum, period) => sum + period.balance, 0),
+        overpayment: group.periods.reduce((sum, period) => sum + period.overpayment, 0),
         unpaidCount: group.periods.filter((period) => period.balance > 0.005).length,
       }))
       .sort((a, b) => a.workplace.localeCompare(b.workplace));
@@ -579,7 +583,7 @@ export function PaymentsPage() {
   }
 
   const csv = [
-    ["Workplace", "Period start", "Period end", "Currency", "Gross earned", "Penalty deductions", "Net expected", "Received", "Balance", "Status", "Payment dates"].map(csvCell).join(","),
+    ["Workplace", "Period start", "Period end", "Currency", "Gross earned", "Penalty deductions", "Net expected", "Received", "Balance", "Overpayment", "Status", "Payment dates"].map(csvCell).join(","),
     ...filteredPeriods.map((item) =>
       [
         item.workplace,
@@ -591,6 +595,7 @@ export function PaymentsPage() {
         item.expected.toFixed(2),
         item.received.toFixed(2),
         item.balance.toFixed(2),
+        item.overpayment.toFixed(2),
         item.status,
         item.payments.map((payment) => payment.payment_date).join("; "),
       ].map(csvCell).join(","),
@@ -788,6 +793,7 @@ export function PaymentsPage() {
                               <p className="mt-1 text-xs text-muted">Expected payday: {displayDate(item.dueDate)}</p>
                               <p className="mt-1 text-xs text-muted">Gross {formatMoney(item.grossExpected, item.currency)} · Deductions {formatMoney(item.deductions, item.currency)} · Net {formatMoney(item.expected, item.currency)}</p>
                               {item.unappliedDeductions > 0.005 && <p className="mt-1 text-xs font-semibold text-amber-600">Unapplied deduction: {formatMoney(item.unappliedDeductions, item.currency)} (penalties exceed recorded gross income)</p>}
+                              {item.overpayment > 0.005 && <p className="mt-1 text-xs font-semibold text-amber-600">Already received above adjusted net pay: {formatMoney(item.overpayment, item.currency)}. This is shown for reconciliation and is not carried to another period.</p>}
                             </div>
                             <div className="grid grid-cols-1 gap-2 rounded-xl bg-soft/50 p-3 text-sm min-[390px]:grid-cols-2 xl:grid-cols-4 min-[390px]:gap-3 lg:min-w-[420px]">
                               <div className="flex items-center justify-between gap-3 min-[390px]:block"><p className="text-[10px] uppercase tracking-wide text-muted">Net expected</p><p className="font-semibold min-[390px]:mt-1">{formatMoney(item.expected, item.currency)}</p></div>
