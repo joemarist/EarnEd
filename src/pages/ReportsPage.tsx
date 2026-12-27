@@ -50,7 +50,15 @@ type Payment = {
   payment_date: string;
 };
 
-type PenaltyReport = {\n  workplace_id: string;\n  penalty_date: string;\n  amount: number;\n  currency: string;\n  status: "confirmed" | "disputed" | "reversed";\n};\n\ntype ReportRow = {
+type PenaltyReport = {
+  workplace_id: string;
+  penalty_date: string;
+  amount: number;
+  currency: string;
+  status: "confirmed" | "disputed" | "reversed";
+};
+
+type ReportRow = {
   month: string;
   workplace: string;
   currency: string;
@@ -122,7 +130,8 @@ export function ReportsPage() {
   const today = dateKey(new Date());
   const [workplaces, setWorkplaces] = useState<Workplace[]>([]);
   const [logs, setLogs] = useState<DailyLog[]>([]);
-  const [payments, setPayments] = useState<Payment[]>([]);\n  const [penalties, setPenalties] = useState<PenaltyReport[]>([]);
+  const [payments, setPayments] = useState<Payment[]>([]);
+  const [penalties, setPenalties] = useState<PenaltyReport[]>([]);
   const [range, setRange] = useState("daily");
   const [workplaceFilter, setWorkplaceFilter] = useState("all");
   const [customStart, setCustomStart] = useState(() => dateKey(new Date(new Date().getFullYear(), new Date().getMonth() - 5, 1)));
@@ -170,12 +179,14 @@ export function ReportsPage() {
 
         if (workplaceResult.error) throw new Error(workplaceResult.error.message);
         if (logResult.error) throw new Error(logResult.error.message);
-        if (paymentResult.error) throw new Error(paymentResult.error.message);\n        if (penaltyResult.error) throw new Error(penaltyResult.error.message);
+        if (paymentResult.error) throw new Error(paymentResult.error.message);
+        if (penaltyResult.error) throw new Error(penaltyResult.error.message);
 
         if (active) {
           setWorkplaces((workplaceResult.data ?? []) as Workplace[]);
           setLogs((logResult.data ?? []) as DailyLog[]);
-          setPayments((paymentResult.data ?? []) as Payment[]);\n          setPenalties((penaltyResult.data ?? []) as PenaltyReport[]);
+          setPayments((paymentResult.data ?? []) as Payment[]);
+          setPenalties((penaltyResult.data ?? []) as PenaltyReport[]);
         }
       } catch (error) {
         if (active) {
@@ -335,7 +346,8 @@ export function ReportsPage() {
       .map(([currency, summary]) => ({
         currency,
         ...summary,
-        netExpected: Math.max(summary.earned - summary.deductions, 0),\n        averagePerClass: summary.classes > 0 ? summary.earned / summary.classes : 0,
+        netExpected: Math.max(summary.earned - summary.deductions, 0),
+        averagePerClass: summary.classes > 0 ? summary.earned / summary.classes : 0,
         averageMonthly: months.length > 0 ? summary.earned / months.length : 0,
         highestMonth: summary.monthly.reduce(
           (best, item) => item.earned > best.earned ? item : best,
@@ -542,7 +554,15 @@ export function ReportsPage() {
                     <TrendingUp size={19} />
                   </span>
                 </div>
-                <div className="mt-4 grid grid-cols-2 gap-3 border-t border-line pt-4">\n                  <div>\n                    <p className="text-xs text-muted">Penalty deductions</p>\n                    <p className="mt-1 font-bold">{formatMoney(summary.deductions, summary.currency)}</p>\n                  </div>\n                  <div>\n                    <p className="text-xs text-muted">Net expected</p>\n                    <p className="mt-1 font-bold">{formatMoney(summary.netExpected, summary.currency)}</p>\n                  </div>
+                <div className="mt-4 grid grid-cols-2 gap-3 border-t border-line pt-4">
+                  <div>
+                    <p className="text-xs text-muted">Penalty deductions</p>
+                    <p className="mt-1 font-bold">{formatMoney(summary.deductions, summary.currency)}</p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-muted">Net expected</p>
+                    <p className="mt-1 font-bold">{formatMoney(summary.netExpected, summary.currency)}</p>
+                  </div>
                   <div>
                     <p className="text-xs text-muted">Payments received</p>
                     <p className="mt-1 font-bold">{formatMoney(summary.received, summary.currency)}</p>
@@ -611,7 +631,8 @@ export function ReportsPage() {
                     />
                     <Legend wrapperStyle={{ color: "var(--muted)" }} />
                     <Bar dataKey="earned" name="Earned" fill="#76BE3F" radius={[5, 5, 0, 0]} maxBarSize={28} />
-                    <Bar dataKey="deductions" name="Penalty deductions" fill="#D97757" radius={[5, 5, 0, 0]} maxBarSize={28} />\n                    {range !== "daily" && range !== "weekly" && <Bar dataKey="received" name="Received" fill="#2F7D6D" radius={[5, 5, 0, 0]} maxBarSize={28} />}
+                    <Bar dataKey="deductions" name="Penalty deductions" fill="#D97757" radius={[5, 5, 0, 0]} maxBarSize={28} />
+                    {range !== "daily" && range !== "weekly" && <Bar dataKey="received" name="Received" fill="#2F7D6D" radius={[5, 5, 0, 0]} maxBarSize={28} />}
                   </BarChart>
                 </ResponsiveContainer>
               </div>
