@@ -29,7 +29,14 @@ type PenaltyRule = {
   is_active: boolean;
 };
 
-type SavedPeriod = {\n  workplace_id: string | null;\n  workplace_name: string;\n  period_start: string;\n  period_end: string;\n};\n\ntype DailyLog = {
+type SavedPeriod = {
+  workplace_id: string | null;
+  workplace_name: string;
+  period_start: string;
+  period_end: string;
+};
+
+type DailyLog = {
   id: string;
   workplace_id: string | null;
   workplace: string;
@@ -78,7 +85,8 @@ function readableDate(value: string) {
 export function PenaltiesPage() {
   const [workplaces, setWorkplaces] = useState<Workplace[]>([]);
   const [rules, setRules] = useState<PenaltyRule[]>([]);
-  const [logs, setLogs] = useState<DailyLog[]>([]);\n  const [savedPeriods, setSavedPeriods] = useState<SavedPeriod[]>([]);
+  const [logs, setLogs] = useState<DailyLog[]>([]);
+  const [savedPeriods, setSavedPeriods] = useState<SavedPeriod[]>([]);
   const [penalties, setPenalties] = useState<Penalty[]>([]);
   const [workplaceId, setWorkplaceId] = useState("");
   const [ruleId, setRuleId] = useState("custom");
@@ -121,13 +129,15 @@ export function PenaltiesPage() {
         ]);
         if (workplaceResult.error) throw new Error(workplaceResult.error.message);
         if (ruleResult.error) throw new Error(ruleResult.error.message);
-        if (logResult.error) throw new Error(logResult.error.message);\n        if (periodResult.error) throw new Error(periodResult.error.message);
+        if (logResult.error) throw new Error(logResult.error.message);
+        if (periodResult.error) throw new Error(periodResult.error.message);
         if (penaltyResult.error) throw new Error(penaltyResult.error.message);
         if (active) {
           const loadedWorkplaces = (workplaceResult.data ?? []) as Workplace[];
           setWorkplaces(loadedWorkplaces);
           setRules((ruleResult.data ?? []) as PenaltyRule[]);
-          setLogs((logResult.data ?? []) as DailyLog[]);\n          setSavedPeriods((periodResult.data ?? []) as SavedPeriod[]);
+          setLogs((logResult.data ?? []) as DailyLog[]);
+          setSavedPeriods((periodResult.data ?? []) as SavedPeriod[]);
           setPenalties((penaltyResult.data ?? []) as Penalty[]);
           setWorkplaceId((current) => current || loadedWorkplaces.find((item) => !item.archived)?.id || loadedWorkplaces[0]?.id || "");
         }
@@ -158,7 +168,13 @@ export function PenaltiesPage() {
     affectedIncome,
     customAmount: Number(customAmount),
   });
-  const savedPeriod = workplace ? savedPeriods.find((item) =>\n    (item.workplace_id === workplace.id || (!item.workplace_id && item.workplace_name === workplace.name)) &&\n    penaltyDate >= item.period_start && penaltyDate <= item.period_end\n  ) : undefined;\n  const payPeriod = savedPeriod\n    ? { start: savedPeriod.period_start, end: savedPeriod.period_end }\n    : workplace ? getPayPeriodForDate(penaltyDate, workplace) : null;
+  const savedPeriod = workplace ? savedPeriods.find((item) =>
+    (item.workplace_id === workplace.id || (!item.workplace_id && item.workplace_name === workplace.name)) &&
+    penaltyDate >= item.period_start && penaltyDate <= item.period_end
+  ) : undefined;
+  const payPeriod = savedPeriod
+    ? { start: savedPeriod.period_start, end: savedPeriod.period_end }
+    : workplace ? getPayPeriodForDate(penaltyDate, workplace) : null;
 
   useEffect(() => {
     if (selectedRule) setReason(selectedRule.name);
