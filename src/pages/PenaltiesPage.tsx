@@ -11,6 +11,7 @@ type Workplace = {
   name: string;
   currency: string;
   rate: number;
+  penalty_max_per_period: number | null;
   schedule: string;
   cutoff_day_of_week: number | null;
   cutoff_rule: string;
@@ -60,6 +61,7 @@ type Penalty = {
   period_start: string;
   period_end: string;
   amount: number;
+  requested_amount: number | null;
   currency: string;
   reason: string;
   status: "confirmed" | "disputed" | "reversed";
@@ -115,7 +117,7 @@ export function PenaltiesPage() {
         if (userError || !userData.user) throw new Error("Please sign in to manage penalties.");
         const [workplaceResult, ruleResult, logResult, periodResult, penaltyResult] = await Promise.all([
           supabase.from("workplaces")
-            .select("id, name, currency, rate, schedule, cutoff_day_of_week, cutoff_rule, pay_cycle_anchor_date, payday_type, payday_day_of_week, payday_day_of_month, payday_offset_days, archived")
+            .select("id, name, currency, rate, penalty_max_per_period, schedule, cutoff_day_of_week, cutoff_rule, pay_cycle_anchor_date, payday_type, payday_day_of_week, payday_day_of_month, payday_offset_days, archived")
             .eq("user_id", userData.user.id).order("created_at", { ascending: true }),
           supabase.from("workplace_penalty_rules")
             .select("id, workplace_id, name, calculation_type, amount, is_active")
@@ -127,7 +129,7 @@ export function PenaltiesPage() {
             .select("workplace_id, workplace_name, period_start, period_end")
             .eq("user_id", userData.user.id),
           supabase.from("workplace_penalties")
-            .select("id, workplace_id, rule_id, rule_name, calculation_type, rule_amount, classes_affected, penalty_date, period_start, period_end, amount, currency, reason, status, notes")
+            .select("id, workplace_id, rule_id, rule_name, calculation_type, rule_amount, classes_affected, penalty_date, period_start, period_end, amount, requested_amount, currency, reason, status, notes")
             .eq("user_id", userData.user.id).order("penalty_date", { ascending: false }).order("created_at", { ascending: false }),
         ]);
         if (workplaceResult.error) throw new Error(workplaceResult.error.message);
@@ -221,6 +223,24 @@ export function PenaltiesPage() {
     setError("");
     setSuccess("");
     try {
+      let appliedAmount = calculatedAmount;
+      if (workplace.penalty_max_per_period != null) {
+        const { data: existingPenaltyRows, error: existingPenaltyError } = await supabase
+          .from("workplace_penalties")
+          .select("amount")
+          .eq("workplace_id", workplace.id)
+          .eq("period_start", payPeriod.start)
+          .eq("period_end", payPeriod.end)
+          .eq("status", "confirmed");
+        if (existingPenaltyError) throw new Error(existingPenaltyError.message);
+        const alreadyDeducted = (existingPenaltyRows ?? []).reduce((sum, item) => sum + Number(item.amount ?? 0), 0);
+        const remainingCap = Math.max(Number(workplace.penalty_max_per_period) - alreadyDeducted, 0);
+        if (remainingCap <= 0.005) {
+          throw new Error("This workplace's maximum penalty deduction for the selected pay period has already been reached.");
+        }
+        appliedAmount = Math.min(calculatedAmount, remainingCap);
+      }
+
       const { data: userData, error: userError } = await supabase.auth.getUser();
       if (userError || !userData.user) throw new Error("You must be signed in to save a penalty.");
       const { error: insertError } = await supabase.from("workplace_penalties").insert({
@@ -235,14 +255,15 @@ export function PenaltiesPage() {
         penalty_date: penaltyDate,
         period_start: payPeriod.start,
         period_end: payPeriod.end,
-        amount: calculatedAmount,
+        amount: appliedAmount,
+        requested_amount: calculatedAmount,
         currency: workplace.currency,
         reason: reason.trim(),
         status: "confirmed",
         notes: notes.trim() || null,
       });
       if (insertError) throw new Error(insertError.message);
-      setSuccess(`Penalty recorded. ${money(calculatedAmount, workplace.currency)} will be deducted from the ${payPeriod.start} – ${payPeriod.end} pay period.`);
+      setSuccess(appliedAmount < calculatedAmount ? `The workplace cap limited this penalty from ${money(calculatedAmount, workplace.currency)} to ${money(appliedAmount, workplace.currency)} for this pay period. The excess will not carry forward.` : `Penalty recorded. ${money(appliedAmount, workplace.currency)} will be deducted from the ${payPeriod.start} – ${payPeriod.end} pay period.`);
       setReason("");
       setNotes("");
       setCustomAmount("");
@@ -350,7 +371,7 @@ export function PenaltiesPage() {
         {penalties.length === 0 ? <div className="p-8 text-center text-sm text-muted"><CalendarDays className="mx-auto mb-2" size={24} />No penalties recorded yet.</div> : <div className="divide-y divide-line">{penalties.map((item) => {
           const workplaceName = workplaces.find((entry) => entry.id === item.workplace_id)?.name ?? "Workplace";
           return <div key={item.id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><p className="font-semibold">{item.reason}</p><Badge status={item.status === "confirmed" ? "success" : item.status === "disputed" ? "warning" : "muted"}>{item.status}</Badge></div><p className="mt-1 text-xs text-muted">{workplaceName} · {readableDate(item.penalty_date)} · Pay period {item.period_start} – {item.period_end}</p><p className="mt-1 text-xs text-muted">{item.rule_name}{item.notes ? ` · ${item.notes}` : ""}</p></div>
+            <div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><p className="font-semibold">{item.reason}</p><Badge status={item.status === "confirmed" ? "success" : item.status === "disputed" ? "warning" : "muted"}>{item.status}</Badge></div><p className="mt-1 text-xs text-muted">{workplaceName} · {readableDate(item.penalty_date)} · Pay period {item.period_start} – {item.period_end}</p><p className="mt-1 text-xs text-muted">{item.rule_name}{item.requested_amount != null && Number(item.requested_amount) > Number(item.amount) ? ` · Period cap applied; requested ${money(Number(item.requested_amount), item.currency)}` : ""}{item.notes ? ` · ${item.notes}` : ""}</p></div>
             <div className="flex items-center justify-between gap-3 sm:justify-end"><strong>{money(Number(item.amount), item.currency)}</strong>{item.status === "confirmed" ? <div className="flex gap-2"><Button variant="secondary" className="min-h-9 px-3 text-xs" disabled={updatingId === item.id} onClick={() => updateStatus(item, "disputed")}>Dispute</Button><Button variant="ghost" className="min-h-9 px-3 text-xs" disabled={updatingId === item.id} onClick={() => updateStatus(item, "reversed")}><Undo2 size={14} /> Reverse</Button></div> : item.status === "disputed" ? <Button variant="secondary" className="min-h-9 px-3 text-xs" disabled={updatingId === item.id} onClick={() => updateStatus(item, "confirmed")}>Confirm</Button> : null}</div>
           </div>;
         })}</div>}
