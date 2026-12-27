@@ -162,7 +162,11 @@ export function PenaltiesPage() {
     (item.workplace_id === workplaceId || (!item.workplace_id && item.workplace === workplace?.name)),
   );
   const affectedClasses = Math.max(Number(classesAffected) || 0, 0);
-  const affectedIncome = matchingLog ? Number(matchingLog.income ?? 0) : affectedClasses * Number(workplace?.rate ?? 0);
+  const affectedIncome = matchingLog
+    ? (Number(matchingLog.classes ?? 0) > 0
+      ? Number(matchingLog.income ?? 0) * (affectedClasses / Number(matchingLog.classes))
+      : 0)
+    : affectedClasses * Number(workplace?.rate ?? 0);
   const calculationType = selectedRule?.calculation_type ?? "custom";
   const calculatedAmount = calculatePenaltyAmount({
     calculationType,
@@ -285,7 +289,7 @@ export function PenaltiesPage() {
           ) : (
             <div className="mt-5 grid gap-4 sm:grid-cols-2">
               <label className="text-sm font-semibold sm:col-span-2">Workplace
-                <Select className="mt-2 w-full" value={workplaceId} onChange={(event) => { setWorkplaceId(event.target.value); setRuleId("custom"); }} >
+                <Select className="mt-2 w-full" value={workplaceId} onChange={(event) => { setWorkplaceId(event.target.value); setRuleId("custom"); setReason("Other / custom penalty"); }} >
                   {workplaces.map((item) => <option key={item.id} value={item.id}>{item.name}{item.archived ? " (archived)" : ""}</option>)}
                 </Select>
               </label>
@@ -310,7 +314,7 @@ export function PenaltiesPage() {
               {selectedRule?.calculation_type === "percentage" && (
                 <div className="rounded-xl bg-soft p-3 text-sm sm:col-span-2">
                   <p className="font-semibold">{selectedRule.amount}% of affected session income</p>
-                  <p className="mt-1 text-xs text-muted">{matchingLog ? `Daily Log income: ${money(affectedIncome, workplace?.currency ?? "USD")}` : `Estimated from ${classesAffected || 0} affected class(es) × current workplace rate (${money(Number(workplace?.rate ?? 0), workplace?.currency ?? "USD")}).`}</p>
+                  <p className="mt-1 text-xs text-muted">{matchingLog ? `Estimated affected session income: ${money(affectedIncome, workplace?.currency ?? "USD")}` : `Estimated from ${classesAffected || 0} affected class(es) × current workplace rate (${money(Number(workplace?.rate ?? 0), workplace?.currency ?? "USD")}).`}</p>
                 </div>
               )}
               {ruleId === "custom" && (
