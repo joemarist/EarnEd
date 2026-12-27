@@ -630,6 +630,7 @@ function WorkplaceModal({
         payday_offset_days:
           paydayType === "days_after_cutoff" ? Number(paydayOffset) : null,
         payment_notes: paymentNotes.trim() || null,
+        penalty_rules: penaltyRules,
       },
       item,
     );
