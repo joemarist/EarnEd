@@ -34,6 +34,7 @@ type Workplace = {
   payday_day_of_month: number | null;
   payday_offset_days: number | null;
   payment_notes: string | null;
+  penalty_max_per_period: number | null;
 };
 
 type PenaltyRuleForm = {
@@ -59,6 +60,7 @@ type WorkplaceFormValues = {
   payday_offset_days: number | null;
   payment_notes: string | null;
   penalty_rules: PenaltyRuleForm[];
+  penalty_max_per_period: number | null;
 };
 
 function getLocalDateString() {
@@ -153,6 +155,7 @@ export function WorkplacesPage() {
       payday_day_of_month: values.payday_day_of_month,
       payday_offset_days: values.payday_offset_days,
       payment_notes: values.payment_notes,
+      penalty_max_per_period: values.penalty_max_per_period,
     };
 
     let savedWorkplace: Workplace;
@@ -489,6 +492,7 @@ function WorkplaceModal({
     String(item?.payday_offset_days ?? 7),
   );
   const [paymentNotes, setPaymentNotes] = useState(item?.payment_notes ?? "");
+  const [penaltyMaxPerPeriod, setPenaltyMaxPerPeriod] = useState(item?.penalty_max_per_period ? String(item.penalty_max_per_period) : "");
   const [penaltyRules, setPenaltyRules] = useState<PenaltyRuleForm[]>([]);
   const [loadingPenaltyRules, setLoadingPenaltyRules] = useState(Boolean(item));
   const [penaltyRulesLoadFailed, setPenaltyRulesLoadFailed] = useState(false);
@@ -573,6 +577,11 @@ function WorkplaceModal({
       return;
     }
 
+    if (penaltyMaxPerPeriod.trim() && (!Number.isFinite(Number(penaltyMaxPerPeriod)) || Number(penaltyMaxPerPeriod) <= 0)) {
+      setError("The maximum deduction per pay period must be greater than zero, or left blank for no cap.");
+      return;
+    }
+
     if (penaltyRules.some((rule) =>
       !rule.name.trim() ||
       !Number.isFinite(Number(rule.amount)) ||
@@ -631,6 +640,7 @@ function WorkplaceModal({
           paydayType === "days_after_cutoff" ? Number(paydayOffset) : null,
         payment_notes: paymentNotes.trim() || null,
         penalty_rules: penaltyRules,
+        penalty_max_per_period: penaltyMaxPerPeriod.trim() ? Number(penaltyMaxPerPeriod) : null,
       },
       item,
     );
@@ -881,6 +891,20 @@ function WorkplaceModal({
                   <Plus size={15} /> Add penalty rule
                 </Button>
                 <p className="text-xs leading-relaxed text-muted">Fixed amount applies once. Per affected class uses the matching Daily Log or the class count you enter. Percentage uses the affected portion of a matching Daily Log, or the workplace rate estimate when no log exists. Saved penalties keep their original rule and amount even if you edit these settings later.</p>
+
+                <label className="block text-sm font-semibold">
+                  Maximum total penalty deductions per pay period (optional)
+                  <Input
+                    type="number"
+                    min="0.01"
+                    step="0.01"
+                    value={penaltyMaxPerPeriod}
+                    onChange={(event) => setPenaltyMaxPerPeriod(event.target.value)}
+                    placeholder="No maximum"
+                    className="mt-2"
+                  />
+                  <span className="mt-1 block text-xs font-normal text-muted">EarnEd will cap the total confirmed penalties for each pay period at this amount. Any excess is shown as unapplied and is not carried into another period.</span>
+                </label>
               </div>
             </details>
 
