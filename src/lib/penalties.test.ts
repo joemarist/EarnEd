@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  calculateNetExpected,
+  applyPenaltyPeriodCap,\n  calculateNetExpected,
   calculatePenaltyAmount,
   calculateUnappliedDeduction,
 } from "./penalties.ts";
@@ -32,4 +32,16 @@ test("deductions beyond gross are visible as unapplied", () => {
 
 test("negative inputs do not create negative deductions", () => {
   assert.equal(calculatePenaltyAmount({ calculationType: "per_class", ruleAmount: -2, classesAffected: 4 }), 0);
+});
+
+test("caps a penalty at the remaining workplace pay-period allowance", () => {
+  assert.deepEqual(applyPenaltyPeriodCap(50, 80, 100), { amount: 20, unapplied: 30 });
+});
+
+test("does not carry capped excess into another pay period", () => {
+  assert.deepEqual(applyPenaltyPeriodCap(25, 100, 100), { amount: 0, unapplied: 25 });
+});
+
+test("leaves penalties uncapped when the workplace has no maximum", () => {
+  assert.deepEqual(applyPenaltyPeriodCap(25, 90, null), { amount: 25, unapplied: 0 });
 });
