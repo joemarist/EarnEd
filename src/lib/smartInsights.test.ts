@@ -176,3 +176,33 @@ test("goal progress uses all same-currency workplaces even when dashboard insigh
   assert.match(goal.description, /500/);
   assert.match(goal.evidence, /500/);
 });
+
+test("shows a dashboard insight for confirmed penalties recorded this month", () => {
+  const insights = buildSmartInsights({
+    today: "2026-06-14",
+    logs: [],
+    workplaces,
+    goals: [],
+    outstandingByWorkplace: [],
+    penalties: [{
+      id: "penalty-1",
+      workplace_id: "work-php",
+      penalty_date: "2026-06-10",
+      amount: 75,
+      currency: "PHP",
+      status: "confirmed",
+    }, {
+      id: "penalty-2",
+      workplace_id: "work-php",
+      penalty_date: "2026-06-11",
+      amount: 20,
+      currency: "PHP",
+      status: "disputed",
+    }],
+  });
+
+  const insight = insights.find((item) => item.type === "penalty");
+  assert.ok(insight);
+  assert.match(insight.evidence, /75/);
+  assert.equal(insight.actionHref, "/app/penalties");
+});
