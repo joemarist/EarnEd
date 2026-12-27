@@ -477,7 +477,7 @@ export function DailyLogPage() {
         description="Track classes by workplace, with each entry preserving the rate used when it was saved."
         action={
           <div className="flex flex-col gap-2 sm:flex-row">
-            <Link to="/app/penalties">
+            <Link to={`/app/penalties?date=${selectedDate}&workplace=${encodeURIComponent(selectedWorkplace)}`}>
               <Button variant="secondary" className="w-full sm:w-auto">
                 <ShieldAlert size={16} /> Record penalty
               </Button>
