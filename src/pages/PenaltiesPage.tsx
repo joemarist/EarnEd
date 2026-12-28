@@ -106,6 +106,7 @@ export function PenaltiesPage() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
+  const [historyLimit, setHistoryLimit] = useState(6);
 
   useEffect(() => {
     let active = true;
@@ -323,9 +324,16 @@ export function PenaltiesPage() {
                   {workplaceRules.map((rule) => <option key={rule.id} value={rule.id}>{rule.name} · {rule.calculation_type.replace("_", " ")}</option>)}
                 </Select>
               </label>
-              <label className="text-sm font-semibold sm:col-span-2">Reason
-                <Input value={reason} onChange={(event) => setReason(event.target.value)} placeholder="e.g. Late cancellation" className="mt-2" />
-              </label>
+              {ruleId === "custom" ? (
+                <label className="text-sm font-semibold sm:col-span-2">Reason
+                  <Input value={reason} onChange={(event) => setReason(event.target.value)} placeholder="e.g. Late cancellation" maxLength={120} className="mt-2" />
+                </label>
+              ) : (
+                <div className="rounded-xl bg-soft/70 px-3 py-2.5 text-sm sm:col-span-2">
+                  <p className="text-xs font-medium text-muted">Selected reason</p>
+                  <p className="mt-0.5 font-semibold">{selectedRule?.name}</p>
+                </div>
+              )}
               {selectedRule?.calculation_type === "per_class" && (
                 <label className="text-sm font-semibold">Affected classes
                   <Input type="number" min="1" step="1" value={classesAffected} onChange={(event) => setClassesAffected(event.target.value)} className="mt-2" />
@@ -348,9 +356,11 @@ export function PenaltiesPage() {
                 <p className="mt-1 text-xs text-muted">{payPeriod ? `Assigned pay period: ${readableDate(payPeriod.start)} – ${readableDate(payPeriod.end)}` : "Pay period will appear when the workplace schedule is complete."}</p>
                 {matchingLog && <p className="mt-1 text-xs text-muted">Matched Daily Log: {matchingLog.classes} classes · {money(affectedIncome, workplace?.currency ?? "USD")} gross income.</p>}
               </div>
-              <label className="text-sm font-semibold sm:col-span-2">Notes (optional)
-                <textarea value={notes} onChange={(event) => setNotes(event.target.value)} rows={2} placeholder="Optional details from the company" className="mt-2 w-full rounded-xl border border-line bg-surface px-3 py-2 text-sm text-ink outline-none focus:border-brand focus:ring-3 focus:ring-brand/10" />
-              </label>
+              <details className="group sm:col-span-2">
+                <summary className="cursor-pointer text-sm font-semibold text-muted marker:text-brand">Add a note (optional)</summary>
+                <textarea value={notes} onChange={(event) => setNotes(event.target.value)} rows={2} maxLength={500} placeholder="Add any useful details from the company..." className="mt-2 w-full rounded-xl border border-line bg-surface px-3 py-2 text-sm text-ink outline-none focus:border-brand focus:ring-3 focus:ring-brand/10" />
+                <p className="mt-1 text-right text-[11px] text-muted">{notes.length}/500</p>
+              </details>
               <div className="sm:col-span-2"><Button className="w-full" onClick={savePenalty} disabled={saving || !workplace || calculatedAmount <= 0 || !payPeriod}>{saving ? "Saving penalty..." : "Confirm and record penalty"}</Button><p className="mt-2 text-xs text-muted">By confirming, you are recording a penalty you have actually received from the company. It will immediately reduce net expected pay for this period.</p></div>
             </div>
           )}
@@ -366,15 +376,28 @@ export function PenaltiesPage() {
         </Card>
       </div>
 
-      <Card className="mt-5 overflow-hidden">
-        <div className="border-b border-line p-4 sm:p-5"><h2 className="font-bold">Penalty history</h2><p className="mt-1 text-xs text-muted">{penalties.length} recorded entr{penalties.length === 1 ? "y" : "ies"} · Newest first</p></div>
-        {penalties.length === 0 ? <div className="p-8 text-center text-sm text-muted"><CalendarDays className="mx-auto mb-2" size={24} />No penalties recorded yet.</div> : <div className="divide-y divide-line">{penalties.map((item) => {
+      <Card className="mt-7 overflow-hidden">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line p-4 sm:p-5">
+          <div><h2 className="font-bold">Penalty history</h2><p className="mt-1 text-xs text-muted">{penalties.length} recorded entr{penalties.length === 1 ? "y" : "ies"} · Newest first</p></div>
+          {penalties.length > 0 && <span className="rounded-full bg-soft px-3 py-1 text-xs text-muted">Showing {Math.min(historyLimit, penalties.length)} of {penalties.length}</span>}
+        </div>
+        {penalties.length === 0 ? <div className="p-8 text-center text-sm text-muted"><CalendarDays className="mx-auto mb-2" size={24} />No penalties recorded yet.</div> : <div className="divide-y divide-line">{penalties.slice(0, historyLimit).map((item) => {
           const workplaceName = workplaces.find((entry) => entry.id === item.workplace_id)?.name ?? "Workplace";
           return <div key={item.id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><p className="font-semibold">{item.reason}</p><Badge status={item.status === "confirmed" ? "success" : item.status === "disputed" ? "warning" : "muted"}>{item.status}</Badge></div><p className="mt-1 text-xs text-muted">{workplaceName} · {readableDate(item.penalty_date)} · Pay period {item.period_start} – {item.period_end}</p><p className="mt-1 text-xs text-muted">{item.rule_name}{item.requested_amount != null && Number(item.requested_amount) > Number(item.amount) ? ` · Period cap applied; requested ${money(Number(item.requested_amount), item.currency)}` : ""}{item.notes ? ` · ${item.notes}` : ""}</p></div>
             <div className="flex items-center justify-between gap-3 sm:justify-end"><strong>{money(Number(item.amount), item.currency)}</strong>{item.status === "confirmed" ? <div className="flex gap-2"><Button variant="secondary" className="min-h-9 px-3 text-xs" disabled={updatingId === item.id} onClick={() => updateStatus(item, "disputed")}>Dispute</Button><Button variant="ghost" className="min-h-9 px-3 text-xs" disabled={updatingId === item.id} onClick={() => updateStatus(item, "reversed")}><Undo2 size={14} /> Reverse</Button></div> : item.status === "disputed" ? <Button variant="secondary" className="min-h-9 px-3 text-xs" disabled={updatingId === item.id} onClick={() => updateStatus(item, "confirmed")}>Confirm</Button> : null}</div>
           </div>;
         })}</div>}
+        {penalties.length > historyLimit && (
+          <div className="flex justify-center border-t border-line p-4">
+            <Button variant="secondary" className="min-h-9 px-4 text-xs" onClick={() => setHistoryLimit((limit) => Math.min(limit + 6, penalties.length))}>Show 6 more</Button>
+          </div>
+        )}
+        {historyLimit > 6 && penalties.length > 6 && (
+          <div className="flex justify-center px-4 pb-4">
+            <button type="button" className="text-xs font-semibold text-muted hover:text-ink" onClick={() => setHistoryLimit(6)}>Show less</button>
+          </div>
+        )}
       </Card>
     </>
   );
