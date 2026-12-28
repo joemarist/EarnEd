@@ -42,6 +42,14 @@ const dayNoteTypes = [
   { value: "custom", label: "Other" },
 ] as const;
 
+const dayNoteColors: Record<DayNote["day_type"], { cell: string; badge: string; panel: string; icon: string }> = {
+  day_off: { cell: "bg-sky-50/70 dark:bg-sky-950/25", badge: "bg-sky-100 text-sky-800 dark:bg-sky-900/60 dark:text-sky-200", panel: "border-sky-200 bg-sky-50 dark:border-sky-900 dark:bg-sky-950/30", icon: "text-sky-700 dark:text-sky-300" },
+  leave: { cell: "bg-violet-50/70 dark:bg-violet-950/25", badge: "bg-violet-100 text-violet-800 dark:bg-violet-900/60 dark:text-violet-200", panel: "border-violet-200 bg-violet-50 dark:border-violet-900 dark:bg-violet-950/30", icon: "text-violet-700 dark:text-violet-300" },
+  holiday: { cell: "bg-amber-50/70 dark:bg-amber-950/25", badge: "bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-200", panel: "border-amber-200 bg-amber-50 dark:border-amber-900 dark:bg-amber-950/30", icon: "text-amber-700 dark:text-amber-300" },
+  personal: { cell: "bg-emerald-50/70 dark:bg-emerald-950/25", badge: "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-200", panel: "border-emerald-200 bg-emerald-50 dark:border-emerald-900 dark:bg-emerald-950/30", icon: "text-emerald-700 dark:text-emerald-300" },
+  custom: { cell: "bg-rose-50/70 dark:bg-rose-950/25", badge: "bg-rose-100 text-rose-800 dark:bg-rose-900/60 dark:text-rose-200", panel: "border-rose-200 bg-rose-50 dark:border-rose-900 dark:bg-rose-950/30", icon: "text-rose-700 dark:text-rose-300" },
+};
+
 const workplaceColors = [
   { dot: "bg-sky-500", chip: "border-sky-200 bg-sky-50 text-sky-800 dark:border-sky-900 dark:bg-sky-950/60 dark:text-sky-200" },
   { dot: "bg-violet-500", chip: "border-violet-200 bg-violet-50 text-violet-800 dark:border-violet-900 dark:bg-violet-950/60 dark:text-violet-200" },
@@ -170,6 +178,34 @@ export function DailyLogPage() {
   const [dayNoteError, setDayNoteError] = useState("");
   const [savingDayNote, setSavingDayNote] = useState(false);
   const [editingWorkplace, setEditingWorkplace] = useState<string | null>(null);
+
+  useEffect(() => {
+    const dayDetailsOpen = Boolean(viewingDayLogs && viewingDayDate);
+    if (!dayDetailsOpen && !adding) return;
+
+    const previousOverflow = document.body.style.overflow;
+    const previousPaddingRight = document.body.style.paddingRight;
+    const scrollbarWidth = window.innerWidth - document.documentElement.clientWidth;
+    document.body.style.overflow = "hidden";
+    if (scrollbarWidth > 0) document.body.style.paddingRight = `${scrollbarWidth}px`;
+
+    function handleModalKeyDown(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      if (adding) setAdding(false);
+      else {
+        setViewingDayLogs(null);
+        setViewingDayDate(null);
+        setEditingDayNote(false);
+      }
+    }
+
+    document.addEventListener("keydown", handleModalKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.body.style.paddingRight = previousPaddingRight;
+      document.removeEventListener("keydown", handleModalKeyDown);
+    };
+  }, [viewingDayLogs, viewingDayDate, adding]);
   const [editedClasses, setEditedClasses] = useState("0");
   const [selectedDate, setSelectedDate] = useState(() => {
     const now = new Date();
@@ -730,7 +766,7 @@ export function DailyLogPage() {
                   type="button"
                   aria-label={dateKey + (dayNote ? ", " + dayNote.label : "") + (dayLogs.length ? ", " + totalClasses + " classes, " + formatIncomeSummary(dayLogs) : ", no classes logged") + ". Open day details."}
                   onClick={() => openDayDetails(dateKey)}
-                  className={"relative min-h-[92px] min-w-0 overflow-hidden border-b border-r border-line p-1 text-left transition hover:bg-brand-soft/40 focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand sm:min-h-28 sm:p-2 lg:min-h-32 " + (dayNote ? "bg-amber-50/60 dark:bg-amber-950/20" : "")}
+                  className={"relative min-h-[92px] min-w-0 overflow-hidden border-b border-r border-line p-1 text-left transition hover:bg-brand-soft/40 focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand sm:min-h-28 sm:p-2 lg:min-h-32 " + (dayNote ? dayNoteColors[dayNote.day_type].cell : "")}
                 >
                   <span className={`flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-semibold sm:h-7 sm:w-7 sm:text-xs ${isToday ? "bg-brand-dark text-white dark:bg-brand dark:text-[#14200f]" : "text-ink"}`}>
                     {day}
@@ -738,7 +774,7 @@ export function DailyLogPage() {
                   {(dayLogs.length > 0 || dayNote) && (
                     <div className="mt-1 min-w-0 space-y-1">
                       {dayNote && (
-                        <span className="inline-flex max-w-full items-center gap-1 rounded px-1 py-0.5 text-[8px] font-bold leading-none text-amber-800 bg-amber-100 dark:bg-amber-900/50 dark:text-amber-200">
+                        <span className={`inline-flex max-w-full items-center gap-1 rounded px-1 py-0.5 text-[8px] font-bold leading-none ${dayNoteColors[dayNote.day_type].badge}`}>
                           <CalendarOff size={9} className="shrink-0" />
                           <span className="truncate">{dayNote.label}</span>
                         </span>
@@ -908,10 +944,10 @@ export function DailyLogPage() {
       )}
 
       {viewingDayLogs && viewingDayDate && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 sm:items-center sm:p-4">
-          <div className="max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-2xl bg-white p-5 shadow-xl dark:bg-surface sm:rounded-2xl">
+        <div className="fixed inset-0 z-50 flex items-end justify-center overscroll-contain bg-black/50 p-0 sm:items-center sm:p-4" onMouseDown={(event) => { if (event.target === event.currentTarget) { setViewingDayLogs(null); setViewingDayDate(null); setEditingDayNote(false); } }}>
+          <div role="dialog" aria-modal="true" aria-labelledby="day-details-title" tabIndex={-1} className="max-h-[92dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-t-2xl bg-white p-5 shadow-xl dark:bg-surface sm:rounded-2xl">
             <div className="mb-4 flex items-center justify-between">
-              <div><p className="text-[11px] font-bold uppercase tracking-wider text-brand">Day details</p><h2 className="text-lg font-bold">{new Date(viewingDayDate + "T12:00:00").toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" })}</h2></div>
+              <div><p className="text-[11px] font-bold uppercase tracking-wider text-brand">Day details</p><h2 id="day-details-title" className="text-lg font-bold">{new Date(viewingDayDate + "T12:00:00").toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" })}</h2></div>
               <button
                 type="button"
                 onClick={() => { setViewingDayLogs(null); setViewingDayDate(null); }}
@@ -921,10 +957,16 @@ export function DailyLogPage() {
               </button>
             </div>
 
+            <div className="mb-4 rounded-xl border border-line bg-soft/60 p-3">
+              <p className="text-[11px] font-bold uppercase tracking-wide text-muted">Total earnings</p>
+              <p className="mt-1 text-xl font-extrabold tabular-nums text-ink">{viewingDayLogs.length > 0 ? formatIncomeSummary(viewingDayLogs) : "0.00"}</p>
+              <p className="mt-1 text-xs text-muted">{viewingDayLogs.length > 0 ? "Combined by currency from the teaching activity below." : "No earnings recorded for this date."}</p>
+            </div>
+
             {dayNotesByDate[viewingDayDate] && !editingDayNote && (
-              <div className="mb-4 flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3 dark:border-amber-900 dark:bg-amber-950/30">
-                <CalendarOff size={18} className="mt-0.5 shrink-0 text-amber-700 dark:text-amber-300" />
-                <div className="min-w-0 flex-1"><p className="text-sm font-bold text-amber-900 dark:text-amber-100">{dayNotesByDate[viewingDayDate].label}</p>{dayNotesByDate[viewingDayDate].note && <p className="mt-1 whitespace-pre-wrap break-words text-sm text-amber-800 dark:text-amber-200">{dayNotesByDate[viewingDayDate].note}</p>}</div>
+              <div className={`mb-4 flex items-start gap-3 rounded-xl border p-3 ${dayNoteColors[dayNotesByDate[viewingDayDate].day_type].panel}`}>
+                <CalendarOff size={18} className={`mt-0.5 shrink-0 ${dayNoteColors[dayNotesByDate[viewingDayDate].day_type].icon}`} />
+                <div className="min-w-0 flex-1"><p className="text-sm font-bold text-ink">{dayNotesByDate[viewingDayDate].label}</p>{dayNotesByDate[viewingDayDate].note && <p className="mt-1 whitespace-pre-wrap break-words text-sm text-muted">{dayNotesByDate[viewingDayDate].note}</p>}</div>
                 <button type="button" onClick={() => setEditingDayNote(true)} className="text-xs font-semibold text-amber-900 underline dark:text-amber-100">Edit</button>
               </div>
             )}
