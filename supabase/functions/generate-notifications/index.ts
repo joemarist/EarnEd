@@ -331,22 +331,24 @@ Deno.serve(async (req: Request) => {
     const resendKey = Deno.env.get("RESEND_API_KEY");
     if (!url || !anon || !service) return response({ error: "Notification service is not configured." }, 503);
 
-    // A dedicated Supabase secret API key authorizes the scheduled server-to-server call.
-    // The key is stored in Vault and is never shipped to the browser or committed to GitHub.
-    const apiKey = req.headers.get("apikey") ?? req.headers.get("Apikey");
+    const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
+
+    // Scheduled calls must present the dedicated secret stored in Supabase Vault.
+    // Validate it through a service-role-only database function; never trust a header alone.
+    const cronSecret = req.headers.get("x-earned-cron-secret");
     let scheduledCall = false;
-    const secretKeysRaw = Deno.env.get("SUPABASE_SECRET_KEYS");
-    if (apiKey && secretKeysRaw) {
-      try {
-        const secretKeys = JSON.parse(secretKeysRaw) as Record<string, string>;
-        scheduledCall = typeof secretKeys.earned_notifications === "string"
-          && apiKey === secretKeys.earned_notifications;
-      } catch (error) {
-        console.error("Supabase secret-key configuration could not be parsed.", error);
+    if (cronSecret) {
+      const { data: validCronSecret, error: cronAuthError } = await admin.rpc(
+        "verify_earned_notification_cron_secret",
+        { candidate: cronSecret },
+      );
+      if (cronAuthError) {
+        console.error("Scheduled notification authentication check failed.", cronAuthError);
+      } else {
+        scheduledCall = validCronSecret === true;
       }
     }
 
-    const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
     if (scheduledCall) {
       let page = 1;
       const perPage = 100;
