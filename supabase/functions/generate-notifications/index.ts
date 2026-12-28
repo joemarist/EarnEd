@@ -66,7 +66,9 @@ function dueDate(periodEnd: string, workplace: Workplace) {
   }
   if (workplace.payday_type === "day_of_month") {
     const target = workplace.payday_day_of_month ?? 15;
-    const dueMonth = target >= day ? month - 1 : month;
+    // Payday falls in the same month when it is on/after the period end;
+    // otherwise it falls in the following month (never the previous month).
+    const dueMonth = target >= day ? month : month + 1;
     const dueYear = year + Math.floor(dueMonth / 12);
     const normalizedMonth = (dueMonth + 12) % 12;
     const lastDay = new Date(Date.UTC(dueYear, normalizedMonth + 1, 0)).getUTCDate();
@@ -101,30 +103,34 @@ function escapeHtml(value: string) {
   return value.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] ?? c);
 }
 
-Deno.serve(async (req: Request) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
-  if (req.method !== "POST") return response({ error: "Method not allowed." }, 405);
-  try {
-    const authHeader = req.headers.get("Authorization");
-    if (!authHeader?.startsWith("Bearer ")) return response({ error: "Authentication required." }, 401);
-    const url = Deno.env.get("SUPABASE_URL"), anon = Deno.env.get("SUPABASE_ANON_KEY");
-    const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"), resendKey = Deno.env.get("RESEND_API_KEY");
-    if (!url || !anon || !service) return response({ error: "Notification service is not configured." }, 503);
-    const auth = createClient(url, anon, { auth: { persistSession: false, autoRefreshToken: false } });
-    const { data: authData, error: authError } = await auth.auth.getUser(authHeader.slice(7));
-    const user = authData.user;
-    if (authError || !user) return response({ error: "Invalid session." }, 401);
 
-    const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
-    const [{ data: prefsRow }, { data: workplaces }, { data: logs }, { data: payments }, { data: goals }] = await Promise.all([
+type NotificationUser = {
+  id: string;
+  email?: string;
+  email_confirmed_at?: string | null;
+  user_metadata?: Record<string, unknown>;
+};
+
+async function processUserNotifications(
+  user: NotificationUser,
+  admin: ReturnType<typeof createClient>,
+  resendKey: string | undefined,
+) {
+  const queryResults = await Promise.all([
       admin.from("notification_preferences").select("*").eq("user_id", user.id).maybeSingle(),
       admin.from("workplaces").select("id,name,currency,archived,schedule,cutoff_rule,cutoff_day_of_week,pay_cycle_anchor_date,payday_type,payday_day_of_week,payday_day_of_month,payday_offset_days").eq("user_id", user.id),
       admin.from("daily_logs").select("id,workplace_id,workplace,log_date,classes,income").eq("user_id", user.id),
       admin.from("payments").select("id,workplace_id,workplace_name,period_start,period_end,amount,currency").eq("user_id", user.id),
       admin.from("goals").select("id,title,target_amount,currency,start_date,end_date").eq("user_id", user.id),
     ]);
+    const queryError = queryResults.find((result) => result.error)?.error;
+    if (queryError) {
+      console.error("Notification source data query failed.", queryError);
+      throw new Error("Notification source data query failed.");
+    }
+    const [{ data: prefsRow }, { data: workplaces }, { data: logs }, { data: payments }, { data: goals }] = queryResults;
     const prefs = prefsRow ?? { in_app_enabled: true, email_enabled: false, payday: true, overdue: true, monthly: true, goals: false };
-    if (!prefs.in_app_enabled && !prefs.email_enabled) return response({ success: true, created: 0, skipped: "notifications disabled" });
+    if (!prefs.in_app_enabled && !prefs.email_enabled) return { created: 0, emailed: 0 };
     const zone = typeof user.user_metadata?.timezone === "string" ? user.user_metadata.timezone : "UTC";
     let today: string;
     try { today = localToday(zone); } catch { today = localToday("UTC"); }
@@ -213,17 +219,48 @@ Deno.serve(async (req: Request) => {
       }
     }
 
+    console.log("Notification generation summary.", {
+      userId: user.id,
+      today,
+      workplaceCount: workplaceRows.length,
+      dailyLogCount: logRows.length,
+      paymentCount: paymentRows.length,
+      goalCount: goalRows.length,
+      pendingCount: pending.length,
+      enabled: { inApp: prefs.in_app_enabled, email: prefs.email_enabled, payday: prefs.payday, overdue: prefs.overdue, monthly: prefs.monthly, goals: prefs.goals },
+    });
+
     let created = 0, emailed = 0;
+    const attemptedEmailIds = new Set<string>();
     for (const item of pending) {
       const { data: inserted, error: insertError } = await admin.from("notifications").insert({
         user_id: user.id, type: item.type, title: item.title, message: item.message,
         action_url: item.action_url, dedupe_key: item.dedupe_key,
-      }).select("id").maybeSingle();
-      if (insertError?.code === "23505") continue;
-      if (insertError) { console.error("Notification insert failed.", insertError); continue; }
-      if (!inserted) continue;
-      created++;
-      if (prefs.email_enabled && prefs[item.type as keyof typeof prefs] === true && user.email && user.email_confirmed_at && resendKey) {
+      }).select("id,email_sent_at").maybeSingle();
+
+      let notification = inserted;
+      if (insertError?.code === "23505") {
+        // A prior email attempt may have failed after the notification row was created.
+        // Reuse the existing row so the next run can retry email delivery.
+        const { data: existing, error: existingError } = await admin.from("notifications")
+          .select("id,email_sent_at")
+          .eq("user_id", user.id)
+          .eq("dedupe_key", item.dedupe_key)
+          .maybeSingle();
+        if (existingError) {
+          console.error("Existing notification lookup failed.", existingError);
+          continue;
+        }
+        notification = existing;
+      } else if (insertError) {
+        console.error("Notification insert failed.", insertError);
+        continue;
+      } else if (inserted) {
+        created++;
+      }
+      if (!notification) continue;
+      if (!notification.email_sent_at && prefs.email_enabled && prefs[item.type as keyof typeof prefs] === true && user.email && user.email_confirmed_at && resendKey) {
+        attemptedEmailIds.add(notification.id);
         const mail = await fetch("https://api.resend.com/emails", {
           method: "POST",
           headers: { Authorization: "Bearer " + resendKey, "Content-Type": "application/json" },
@@ -234,14 +271,121 @@ Deno.serve(async (req: Request) => {
           }),
         });
         if (mail.ok) {
-          await admin.from("notifications").update({ email_sent_at: new Date().toISOString() }).eq("id", inserted.id).eq("user_id", user.id);
+          await admin.from("notifications").update({ email_sent_at: new Date().toISOString() }).eq("id", notification.id).eq("user_id", user.id);
           emailed++;
         } else {
           console.error("Resend delivery failed.", mail.status, await mail.text());
         }
       }
     }
-    return response({ success: true, created, emailed });
+    // Retry recent notification emails that failed during an earlier scheduled run.
+    // This also retries one-day payday reminders after their due date has passed.
+    if (prefs.email_enabled && user.email && user.email_confirmed_at && resendKey) {
+      const retryAfter = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+      const { data: retryRows, error: retryError } = await admin.from("notifications")
+        .select("id,type,title,message,action_url")
+        .eq("user_id", user.id)
+        .is("email_sent_at", null)
+        .gte("created_at", retryAfter)
+        .order("created_at", { ascending: false })
+        .limit(25);
+      if (retryError) {
+        console.error("Unsent notification lookup failed.", retryError);
+      } else {
+        for (const retryItem of retryRows ?? []) {
+          if (attemptedEmailIds.has(retryItem.id) || prefs[retryItem.type as keyof typeof prefs] !== true) continue;
+          const safeActionUrl = typeof retryItem.action_url === "string" && retryItem.action_url.startsWith("/app/")
+            ? retryItem.action_url
+            : "/app";
+          const mail = await fetch("https://api.resend.com/emails", {
+            method: "POST",
+            headers: { Authorization: "Bearer " + resendKey, "Content-Type": "application/json" },
+            body: JSON.stringify({
+              from: "EarnEd <notifications@earnedtracker.site>",
+              to: [user.email],
+              subject: retryItem.title,
+              text: retryItem.message + "\n\nOpen EarnEd: https://earnedtracker.site" + safeActionUrl,
+              html: "<!doctype html><html><body style='margin:0;padding:32px 16px;background:#f4f6f8;font-family:Arial,sans-serif;color:#172033'><div style='max-width:560px;margin:0 auto;background:#fff;border:1px solid #e5e9ef;border-radius:16px;padding:28px'><div style='font-size:13px;font-weight:700;letter-spacing:.08em;color:#64748b'>EARNED</div><h1 style='font-size:22px;line-height:1.3;margin:18px 0 12px'>" + escapeHtml(retryItem.title) + "</h1><p style='font-size:15px;line-height:1.7;color:#475569'>" + escapeHtml(retryItem.message) + "</p><p><a href='https://earnedtracker.site" + safeActionUrl + "' style='display:inline-block;padding:12px 18px;border-radius:10px;background:#2563eb;color:#fff;text-decoration:none;font-weight:700'>Open EarnEd</a></p><p style='font-size:12px;color:#94a3b8'>Manage your notification preferences in your EarnEd account.</p></div></body></html>",
+            }),
+          });
+          if (mail.ok) {
+            await admin.from("notifications").update({ email_sent_at: new Date().toISOString() })
+              .eq("id", retryItem.id).eq("user_id", user.id);
+            emailed++;
+          } else {
+            console.error("Retry email delivery failed.", mail.status, await mail.text());
+          }
+        }
+      }
+    }
+    return { created, emailed };
+}
+
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (req.method !== "POST") return response({ error: "Method not allowed." }, 405);
+  try {
+    const url = Deno.env.get("SUPABASE_URL");
+    const anon = Deno.env.get("SUPABASE_ANON_KEY");
+    const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    const resendKey = Deno.env.get("RESEND_API_KEY");
+    if (!url || !anon || !service) return response({ error: "Notification service is not configured." }, 503);
+
+    // A dedicated Supabase secret API key authorizes the scheduled server-to-server call.
+    // The key is stored in Vault and is never shipped to the browser or committed to GitHub.
+    const apiKey = req.headers.get("apikey") ?? req.headers.get("Apikey");
+    let scheduledCall = false;
+    const secretKeysRaw = Deno.env.get("SUPABASE_SECRET_KEYS");
+    if (apiKey && secretKeysRaw) {
+      try {
+        const secretKeys = JSON.parse(secretKeysRaw) as Record<string, string>;
+        scheduledCall = typeof secretKeys.earned_notifications === "string"
+          && apiKey === secretKeys.earned_notifications;
+      } catch (error) {
+        console.error("Supabase secret-key configuration could not be parsed.", error);
+      }
+    }
+
+    const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
+    if (scheduledCall) {
+      let page = 1;
+      const perPage = 100;
+      let usersProcessed = 0;
+      let failedUsers = 0;
+      let created = 0;
+      let emailed = 0;
+      while (true) {
+        const { data, error } = await admin.auth.admin.listUsers({ page, perPage });
+        if (error) throw new Error("Unable to list users for scheduled notifications: " + error.message);
+        const users = data.users ?? [];
+        for (const user of users) {
+          try {
+            const result = await processUserNotifications(user, admin, resendKey);
+            usersProcessed++;
+            created += result.created;
+            emailed += result.emailed;
+          } catch (error) {
+            failedUsers++;
+            console.error("Scheduled notification processing failed for a user.", { userId: user.id, error });
+          }
+        }
+        if (users.length < perPage) break;
+        page++;
+      }
+      console.log("Scheduled notification run completed.", { usersProcessed, failedUsers, created, emailed });
+      return response({ success: failedUsers === 0, mode: "scheduled", usersProcessed, failedUsers, created, emailed }, failedUsers ? 500 : 200);
+    }
+
+    // Browser calls remain user-scoped: require a real Supabase session even though
+    // platform JWT verification is disabled to allow the scheduled secret-key call.
+    const authHeader = req.headers.get("Authorization");
+    if (!authHeader?.startsWith("Bearer ")) return response({ error: "Authentication required." }, 401);
+    const auth = createClient(url, anon, { auth: { persistSession: false, autoRefreshToken: false } });
+    const { data: authData, error: authError } = await auth.auth.getUser(authHeader.slice(7));
+    const user = authData.user;
+    if (authError || !user) return response({ error: "Invalid session." }, 401);
+    const result = await processUserNotifications(user, admin, resendKey);
+    return response({ success: true, ...result });
   } catch (error) {
     console.error("Notification generation failed.", error);
     return response({ error: "Unable to generate notifications right now." }, 500);
