@@ -1,5 +1,6 @@
 import {
   CalendarDays,
+  CalendarOff,
   ChevronLeft,
   ChevronRight,
   List,
@@ -7,6 +8,8 @@ import {
   RotateCcw,
   Search,
   ShieldAlert,
+  StickyNote,
+  Trash2,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
@@ -21,6 +24,23 @@ type Workplace = {
   rate_effective: string;
   archived: boolean;
 };
+
+type DayNote = {
+  id: string;
+  user_id: string;
+  note_date: string;
+  day_type: "day_off" | "leave" | "holiday" | "personal" | "custom";
+  label: string;
+  note: string | null;
+};
+
+const dayNoteTypes = [
+  { value: "day_off", label: "Day off" },
+  { value: "leave", label: "Leave" },
+  { value: "holiday", label: "Holiday" },
+  { value: "personal", label: "Personal" },
+  { value: "custom", label: "Other" },
+] as const;
 
 const workplaceColors = [
   { dot: "bg-sky-500", chip: "border-sky-200 bg-sky-50 text-sky-800 dark:border-sky-900 dark:bg-sky-950/60 dark:text-sky-200" },
@@ -43,6 +63,14 @@ function workplaceColor(name: string) {
 
 function normalizeCountInput(value: string) {
   return value.replace(/\D/g, "").replace(/^0+(?=\d)/, "");
+}
+
+function formatCompactMoney(value: number, currency: string) {
+  try {
+    return new Intl.NumberFormat("en", { style: "currency", currency, notation: "compact", maximumFractionDigits: 1 }).format(value);
+  } catch {
+    return formatMoney(value, currency);
+  }
 }
 
 function formatMoney(value: number, currency: string) {
@@ -69,6 +97,7 @@ export function DailyLogPage() {
     new Date(new Date().getFullYear(), new Date().getMonth(), 1)
   );
   const [logs, setLogs] = useState<any[]>([]);
+  const [dayNotes, setDayNotes] = useState<DayNote[]>([]);
   const [workplaces, setWorkplaces] = useState<Workplace[]>([]);
   const [allWorkplaces, setAllWorkplaces] = useState<Workplace[]>([]);
   const [reloadKey, setReloadKey] = useState(0);
@@ -88,7 +117,7 @@ export function DailyLogPage() {
           return;
         }
 
-        const [workplaceResult, logResult] = await Promise.all([
+        const [workplaceResult, logResult, dayNoteResult] = await Promise.all([
           supabase
             .from("workplaces")
             .select("id, name, currency, rate, rate_effective, archived")
@@ -99,15 +128,22 @@ export function DailyLogPage() {
             .select("*")
             .eq("user_id", userData.user.id)
             .order("log_date", { ascending: true }),
+          supabase
+            .from("daily_log_day_notes")
+            .select("id,user_id,note_date,day_type,label,note")
+            .eq("user_id", userData.user.id)
+            .order("note_date", { ascending: true }),
         ]);
 
         if (workplaceResult.error) throw new Error(workplaceResult.error.message);
         if (logResult.error) throw new Error(logResult.error.message);
+        if (dayNoteResult.error) throw new Error(dayNoteResult.error.message);
         if (active) {
           const savedWorkplaces = (workplaceResult.data ?? []) as Workplace[];
           setAllWorkplaces(savedWorkplaces);
           setWorkplaces(savedWorkplaces.filter((workplace) => !workplace.archived));
           setLogs(logResult.data ?? []);
+          setDayNotes((dayNoteResult.data ?? []) as DayNote[]);
         }
       } catch (error) {
         if (active) {
@@ -126,6 +162,13 @@ export function DailyLogPage() {
 
   const [adding, setAdding] = useState(false);
   const [viewingDayLogs, setViewingDayLogs] = useState<any[] | null>(null);
+  const [viewingDayDate, setViewingDayDate] = useState<string | null>(null);
+  const [editingDayNote, setEditingDayNote] = useState(false);
+  const [dayNoteType, setDayNoteType] = useState<DayNote["day_type"]>("day_off");
+  const [dayNoteLabel, setDayNoteLabel] = useState("Day off");
+  const [dayNoteText, setDayNoteText] = useState("");
+  const [dayNoteError, setDayNoteError] = useState("");
+  const [savingDayNote, setSavingDayNote] = useState(false);
   const [editingWorkplace, setEditingWorkplace] = useState<string | null>(null);
   const [editedClasses, setEditedClasses] = useState("0");
   const [selectedDate, setSelectedDate] = useState(() => {
@@ -383,15 +426,78 @@ export function DailyLogPage() {
   const logsByDate = useMemo(() => {
     return logs.reduce((groups, log) => {
       const date = log.log_date;
-  
-      if (!groups[date]) {
-        groups[date] = [];
-      }
-  
+      if (!groups[date]) groups[date] = [];
       groups[date].push(log);
       return groups;
     }, {} as Record<string, any[]>);
   }, [logs]);
+
+  const dayNotesByDate = useMemo(
+    () => dayNotes.reduce((groups, note) => {
+      groups[note.note_date] = note;
+      return groups;
+    }, {} as Record<string, DayNote>),
+    [dayNotes],
+  );
+
+  function openDayDetails(dateKey: string) {
+    const note = dayNotesByDate[dateKey];
+    setViewingDayDate(dateKey);
+    setViewingDayLogs(logsByDate[dateKey] ?? []);
+    setEditingDayNote(false);
+    setDayNoteType(note?.day_type ?? "day_off");
+    setDayNoteLabel(note?.label ?? "Day off");
+    setDayNoteText(note?.note ?? "");
+    setDayNoteError("");
+  }
+
+  async function saveDayNote() {
+    if (!viewingDayDate) return;
+    if (!dayNoteLabel.trim()) {
+      setDayNoteError("Please add a short label for this day.");
+      return;
+    }
+    setSavingDayNote(true);
+    setDayNoteError("");
+    const { data: userData, error: userError } = await supabase.auth.getUser();
+    if (userError || !userData.user) {
+      setDayNoteError("Please sign in again before saving this note.");
+      setSavingDayNote(false);
+      return;
+    }
+    const { data, error } = await supabase.from("daily_log_day_notes").upsert({
+      user_id: userData.user.id,
+      note_date: viewingDayDate,
+      day_type: dayNoteType,
+      label: dayNoteLabel.trim(),
+      note: dayNoteText.trim() || null,
+    }, { onConflict: "user_id,note_date" }).select("id,user_id,note_date,day_type,label,note").single();
+    if (error) {
+      setDayNoteError(error.message);
+      setSavingDayNote(false);
+      return;
+    }
+    setDayNotes(previous => [...previous.filter(item => item.note_date !== viewingDayDate), data as DayNote]);
+    setEditingDayNote(false);
+    setSavingDayNote(false);
+  }
+
+  async function deleteDayNote() {
+    if (!viewingDayDate) return;
+    const { data: userData, error: userError } = await supabase.auth.getUser();
+    if (userError || !userData.user) {
+      setDayNoteError("Please sign in again before removing this note.");
+      return;
+    }
+    const { error } = await supabase.from("daily_log_day_notes").delete()
+      .eq("user_id", userData.user.id).eq("note_date", viewingDayDate);
+    if (error) {
+      setDayNoteError(error.message);
+      return;
+    }
+    setDayNotes(previous => previous.filter(item => item.note_date !== viewingDayDate));
+    setEditingDayNote(false);
+  }
 
   const monthlyLogs = logs.filter((log) =>
     log.log_date.startsWith(
@@ -598,7 +704,13 @@ export function DailyLogPage() {
             {days.map((day) => {
               const dateKey = `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
               const dayLogs = logsByDate[dateKey] ?? [];
+              const dayNote = dayNotesByDate[dateKey];
               const totalClasses = dayLogs.reduce((sum: number, log: any) => sum + (log.classes ?? 0), 0);
+              const dayIncomeByCurrency = Object.entries(dayLogs.reduce((totals: Record<string, number>, log: any) => {
+                const currency = currencyForWorkplace(log.workplace);
+                totals[currency] = (totals[currency] ?? 0) + Number(log.income ?? 0);
+                return totals;
+              }, {} as Record<string, number>));
               const workplaceNames = [...new Set<string>(
                 dayLogs
                   .map((log: any) => log.workplace)
@@ -616,46 +728,49 @@ export function DailyLogPage() {
                 <button
                   key={day}
                   type="button"
-                  aria-label={dayLogs.length > 0 ? `${dateKey}: ${totalClasses} classes at ${workplaceGroups.map((group) => group.name).join(", ")}` : `Add classes for ${dateKey}`}
-                  onClick={() => {
-                    if (dayLogs.length > 0) {
-                      setViewingDayLogs(dayLogs);
-                    } else {
-                      setSelectedDate(dateKey);
-                      setSelectedWorkplace(workplaces[0]?.name ?? "");
-                      setClassCount("3");
-                      setRemark("");
-                      setSaveError("");
-                      setAdding(true);
-                    }
-                  }}
-                  className="relative min-h-[76px] min-w-0 overflow-hidden border-b border-r border-line p-1 text-left transition hover:bg-brand-soft/40 focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand sm:min-h-28 sm:p-2 lg:min-h-32"
+                  aria-label={dateKey + (dayNote ? ", " + dayNote.label : "") + (dayLogs.length ? ", " + totalClasses + " classes, " + formatIncomeSummary(dayLogs) : ", no classes logged") + ". Open day details."}
+                  onClick={() => openDayDetails(dateKey)}
+                  className={"relative min-h-[92px] min-w-0 overflow-hidden border-b border-r border-line p-1 text-left transition hover:bg-brand-soft/40 focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand sm:min-h-28 sm:p-2 lg:min-h-32 " + (dayNote ? "bg-amber-50/60 dark:bg-amber-950/20" : "")}
                 >
                   <span className={`flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-semibold sm:h-7 sm:w-7 sm:text-xs ${isToday ? "bg-brand-dark text-white dark:bg-brand dark:text-[#14200f]" : "text-ink"}`}>
                     {day}
                   </span>
-                  {dayLogs.length > 0 && (
+                  {(dayLogs.length > 0 || dayNote) && (
                     <div className="mt-1 min-w-0 space-y-1">
-                      <p className="text-[9px] font-bold leading-tight text-muted sm:text-[11px]">
-                        {totalClasses} {totalClasses === 1 ? "class" : "classes"}
-                      </p>
-                      <div className="flex flex-wrap items-center gap-1 sm:hidden">
-                        {workplaceGroups.slice(0, 4).map((group) => (
-                          <span key={group.name} title={group.name} className={`h-2.5 w-2.5 rounded-full ${group.color.dot}`} />
-                        ))}
-                        {workplaceGroups.length > 4 && <span className="text-[9px] text-muted">+{workplaceGroups.length - 4}</span>}
-                      </div>
-                      <div className="hidden min-w-0 space-y-1 sm:block">
-                        {workplaceGroups.slice(0, 2).map((group) => (
-                          <span key={group.name} className={`flex min-w-0 items-center gap-1 rounded-md border px-1.5 py-1 text-[10px] leading-tight ${group.color.chip}`}>
-                            <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${group.color.dot}`} />
-                            <span className="min-w-0 flex-1 truncate">{group.name}</span>
-                            <span className="shrink-0 font-bold">{group.classes}</span>
-                          </span>
-                        ))}
-                        {workplaceGroups.length > 2 && <p className="text-[9px] text-muted">+{workplaceGroups.length - 2} more</p>}
-                      </div>
-                      <p className="hidden truncate text-[10px] text-muted lg:block">{formatIncomeSummary(dayLogs)}</p>
+                      {dayNote && (
+                        <span className="inline-flex max-w-full items-center gap-1 rounded px-1 py-0.5 text-[8px] font-bold leading-none text-amber-800 bg-amber-100 dark:bg-amber-900/50 dark:text-amber-200">
+                          <CalendarOff size={9} className="shrink-0" />
+                          <span className="truncate">{dayNote.label}</span>
+                        </span>
+                      )}
+                      {dayLogs.length > 0 && (
+                        <>
+                          <p className="text-[9px] font-bold leading-tight text-muted sm:text-[11px]">{totalClasses} {totalClasses === 1 ? "class" : "classes"}</p>
+                          <div className="space-y-0.5 sm:hidden">
+                            {dayIncomeByCurrency.slice(0, 2).map(([currency, total]) => (
+                              <p key={currency} title={formatMoney(Number(total), currency)} className="truncate text-[9px] font-extrabold leading-tight tabular-nums text-emerald-700 dark:text-emerald-300">{formatCompactMoney(Number(total), currency)}</p>
+                            ))}
+                            {dayIncomeByCurrency.length > 2 && <p className="text-[8px] text-muted">+{dayIncomeByCurrency.length - 2} currencies</p>}
+                          </div>
+                          <div className="flex flex-wrap items-center gap-1 sm:hidden">
+                            {workplaceGroups.slice(0, 4).map((group) => (
+                              <span key={group.name} title={group.name} className={`h-2 w-2 rounded-full ${group.color.dot}`} />
+                            ))}
+                            {workplaceGroups.length > 4 && <span className="text-[9px] text-muted">+{workplaceGroups.length - 4}</span>}
+                          </div>
+                          <div className="hidden min-w-0 space-y-1 sm:block">
+                            {workplaceGroups.slice(0, 2).map((group) => (
+                              <span key={group.name} className={`flex min-w-0 items-center gap-1 rounded-md border px-1.5 py-1 text-[10px] leading-tight ${group.color.chip}`}>
+                                <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${group.color.dot}`} />
+                                <span className="min-w-0 flex-1 truncate">{group.name}</span>
+                                <span className="shrink-0 font-bold">{group.classes}</span>
+                              </span>
+                            ))}
+                            {workplaceGroups.length > 2 && <p className="text-[9px] text-muted">+{workplaceGroups.length - 2} more</p>}
+                          </div>
+                          <p className="hidden truncate text-[10px] text-muted lg:block">{formatIncomeSummary(dayLogs)}</p>
+                        </>
+                      )}
                     </div>
                   )}
                 </button>
@@ -792,24 +907,49 @@ export function DailyLogPage() {
         </Card>
       )}
 
-      {viewingDayLogs && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl dark:bg-surface">
+      {viewingDayLogs && viewingDayDate && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 sm:items-center sm:p-4">
+          <div className="max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-2xl bg-white p-5 shadow-xl dark:bg-surface sm:rounded-2xl">
             <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-lg font-bold">Daily Classes</h2>
+              <div><p className="text-[11px] font-bold uppercase tracking-wider text-brand">Day details</p><h2 className="text-lg font-bold">{new Date(viewingDayDate + "T12:00:00").toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" })}</h2></div>
               <button
                 type="button"
-                onClick={() => setViewingDayLogs(null)}
+                onClick={() => { setViewingDayLogs(null); setViewingDayDate(null); }}
                 className="rounded-lg px-3 py-1 text-sm text-muted hover:bg-soft"
               >
                 Close
               </button>
             </div>
 
-            <p className="mb-4 text-sm text-muted">
-              {viewingDayLogs[0].log_date}
-            </p>
+            {dayNotesByDate[viewingDayDate] && !editingDayNote && (
+              <div className="mb-4 flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3 dark:border-amber-900 dark:bg-amber-950/30">
+                <CalendarOff size={18} className="mt-0.5 shrink-0 text-amber-700 dark:text-amber-300" />
+                <div className="min-w-0 flex-1"><p className="text-sm font-bold text-amber-900 dark:text-amber-100">{dayNotesByDate[viewingDayDate].label}</p>{dayNotesByDate[viewingDayDate].note && <p className="mt-1 whitespace-pre-wrap break-words text-sm text-amber-800 dark:text-amber-200">{dayNotesByDate[viewingDayDate].note}</p>}</div>
+                <button type="button" onClick={() => setEditingDayNote(true)} className="text-xs font-semibold text-amber-900 underline dark:text-amber-100">Edit</button>
+              </div>
+            )}
+            {editingDayNote && (
+              <div className="mb-4 rounded-xl border border-line bg-soft/50 p-3">
+                <div className="mb-3 flex items-center justify-between"><h3 className="text-sm font-bold">{dayNotesByDate[viewingDayDate] ? "Edit day note" : "Mark this day"}</h3><button type="button" onClick={() => setEditingDayNote(false)} className="text-xs font-semibold text-muted">Cancel</button></div>
+                <label className="block text-xs font-semibold text-ink">Type
+                  <Select className="mt-1.5 w-full" value={dayNoteType} onChange={event => { const next = event.target.value as DayNote["day_type"]; setDayNoteType(next); const preset = dayNoteTypes.find(item => item.value === next); if (preset && dayNoteTypes.some(item => item.label === dayNoteLabel)) setDayNoteLabel(preset.label); }}>{dayNoteTypes.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}</Select>
+                </label>
+                <label className="mt-3 block text-xs font-semibold text-ink">Label
+                  <Input className="mt-1.5" maxLength={60} value={dayNoteLabel} onChange={event => setDayNoteLabel(event.target.value)} placeholder="e.g. Family day, Sick leave" />
+                </label>
+                <label className="mt-3 block text-xs font-semibold text-ink">Note <span className="font-normal text-muted">(optional)</span>
+                  <textarea className="mt-1.5 min-h-20 w-full resize-y rounded-xl border border-line bg-surface px-3 py-2 text-sm text-ink outline-none focus:border-brand focus:ring-3 focus:ring-brand/10" maxLength={500} value={dayNoteText} onChange={event => setDayNoteText(event.target.value)} placeholder="Add a little context about this day..." />
+                </label>
+                {dayNoteError && <p role="alert" className="mt-2 text-xs text-red-600">{dayNoteError}</p>}
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2">{dayNotesByDate[viewingDayDate] ? <Button variant="danger" onClick={deleteDayNote}><Trash2 size={14} /> Remove note</Button> : <span />}<Button onClick={saveDayNote} disabled={savingDayNote}>{savingDayNote ? "Saving..." : "Save day note"}</Button></div>
+              </div>
+            )}
+            {!editingDayNote && !dayNotesByDate[viewingDayDate] && (
+              <button type="button" onClick={() => { setDayNoteType("day_off"); setDayNoteLabel("Day off"); setDayNoteText(""); setDayNoteError(""); setEditingDayNote(true); }} className="mb-4 flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-line px-3 py-3 text-sm font-semibold text-brand hover:bg-brand-soft/40"><StickyNote size={16} /> Mark day or add a note</button>
+            )}
+            <div className="mb-3 flex items-center justify-between"><h3 className="text-sm font-bold">Teaching activity</h3><span className="text-xs text-muted">{viewingDayLogs.length} entries</span></div>
 
+            {viewingDayLogs.length > 0 ? (
             <div className="space-y-3">
             {groupedDayLogs.map((group: any) => (
               <div
@@ -892,6 +1032,9 @@ export function DailyLogPage() {
             </div>
               ))}
             </div>
+            ) : (
+              <div className="rounded-xl border border-dashed border-line px-4 py-6 text-center"><p className="text-sm font-semibold text-ink">No classes recorded</p><p className="mt-1 text-xs text-muted">You can still mark this as a day off, leave, or add a personal note.</p></div>
+            )}
 
             <div className="mt-5 flex gap-2">
               <button
@@ -906,18 +1049,20 @@ export function DailyLogPage() {
                 type="button"
                 disabled={workplaces.length === 0}
                 onClick={() => {
-                  setSelectedDate(viewingDayLogs[0].log_date);
+                  setSelectedDate(viewingDayDate);
                   setSelectedWorkplace(workplaces[0]?.name ?? "");
                   setClassCount("3");
                   setRemark("");
                   setSaveError("");
                   setViewingDayLogs(null);
+                  setViewingDayDate(null);
                   setAdding(true);
                 }}
                 className="flex-1 rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-[#14200f] hover:opacity-90"
               >
                 + Add Classes
               </button>
+              {!editingDayNote && dayNotesByDate[viewingDayDate] && <Button variant="secondary" className="flex-1" onClick={() => setEditingDayNote(true)}><StickyNote size={15} /> Edit day note</Button>}
             </div>
           </div>
         </div>
