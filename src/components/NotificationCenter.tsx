@@ -1,5 +1,5 @@
 import { Bell, CheckCheck, Clock3, CreditCard, Goal, Info, Mail, RefreshCw, Wallet, X } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { supabase } from "../lib/supabase";
 import { Button } from "./ui";
@@ -43,6 +43,20 @@ export function NotificationCenter() {
   const navigate = useNavigate();
   const unreadCount = useMemo(() => items.filter((item) => !item.read_at).length, [items]);
 
+  const checkingRef = useRef(false);
+
+  async function runNotificationCheck() {
+    if (checkingRef.current) return;
+    checkingRef.current = true;
+    const { error: invokeError } = await supabase.functions.invoke("generate-notifications", { body: {} });
+    checkingRef.current = false;
+    if (invokeError) {
+      console.warn("EarnEd notification generation failed.", invokeError.message);
+      setError("We couldn't refresh notifications. Please try again.");
+    }
+    await loadNotifications();
+  }
+
   async function loadNotifications() {
     setLoading(true);
     setError("");
@@ -62,26 +76,44 @@ export function NotificationCenter() {
   useEffect(() => {
     let channel: ReturnType<typeof supabase.channel> | undefined;
     let active = true;
-    supabase.auth.getUser().then(({ data }) => {
-      if (!active || !data.user) return;
-      void supabase.functions.invoke("generate-notifications").then(({ error }) => {
-        if (error) console.warn("EarnEd notification check was unavailable.", error.message);
-        if (active) void loadNotifications();
-      });
-      channel = supabase.channel(`notifications-${data.user.id}`)
-        .on("postgres_changes", { event: "*", schema: "public", table: "notifications", filter: `user_id=eq.${data.user.id}` }, () => {
-          void loadNotifications();
+    let refreshTimer: ReturnType<typeof setInterval> | undefined;
+
+    async function connectNotifications() {
+      const { data: sessionData } = await supabase.auth.getSession();
+      if (!active || !sessionData.session?.user) return;
+      const userId = sessionData.session.user.id;
+      channel = supabase.channel("notifications-" + userId)
+        .on("postgres_changes", { event: "*", schema: "public", table: "notifications", filter: "user_id=eq." + userId }, () => {
+          if (active) void loadNotifications();
         })
         .subscribe();
+
+      void runNotificationCheck();
+      refreshTimer = setInterval(() => {
+        if (document.visibilityState === "visible" && active) void runNotificationCheck();
+      }, 15 * 60 * 1000);
+    }
+
+    void connectNotifications();
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible" && active) void runNotificationCheck();
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
+    const { data: authListener } = supabase.auth.onAuthStateChange(() => {
+      if (active) void runNotificationCheck();
     });
+
     return () => {
       active = false;
+      if (refreshTimer) clearInterval(refreshTimer);
+      document.removeEventListener("visibilitychange", handleVisibility);
+      authListener.subscription.unsubscribe();
       if (channel) void supabase.removeChannel(channel);
     };
   }, []);
 
   useEffect(() => {
-    if (open) void loadNotifications();
+    if (open) void runNotificationCheck();
   }, [open]);
 
   async function markRead(item: NotificationItem) {
