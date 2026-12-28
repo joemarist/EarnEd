@@ -48,13 +48,20 @@ export function NotificationCenter() {
   async function runNotificationCheck() {
     if (checkingRef.current) return;
     checkingRef.current = true;
-    const { error: invokeError } = await supabase.functions.invoke("generate-notifications", { body: {} });
-    checkingRef.current = false;
-    if (invokeError) {
-      console.warn("EarnEd notification generation failed.", invokeError.message);
-      setError("We couldn't refresh notifications. Please try again.");
+    let invokeError: string | null = null;
+    try {
+      const result = await supabase.functions.invoke("generate-notifications", { body: {} });
+      if (result.error) invokeError = result.error.message;
+    } catch (error) {
+      invokeError = error instanceof Error ? error.message : "Notification service unavailable.";
+    } finally {
+      checkingRef.current = false;
     }
     await loadNotifications();
+    if (invokeError) {
+      console.warn("EarnEd notification generation failed.", invokeError);
+      setError("We couldn't refresh notifications. Please try again.");
+    }
   }
 
   async function loadNotifications() {
