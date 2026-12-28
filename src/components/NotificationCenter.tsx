@@ -57,6 +57,27 @@ export function NotificationCenter() {
     } finally {
       checkingRef.current = false;
     }
+    // Retry any notification email that was created but not successfully delivered.
+    // The email Edge Function enforces the user's email and category preferences.
+    const { data: emailPrefs } = await supabase
+      .from("notification_preferences")
+      .select("email_enabled")
+      .maybeSingle();
+    if (emailPrefs?.email_enabled) {
+      const { data: unsent } = await supabase
+        .from("notifications")
+        .select("id")
+        .is("email_sent_at", null)
+        .order("created_at", { ascending: false })
+        .limit(10);
+      for (const notification of unsent ?? []) {
+        const { error: emailError } = await supabase.functions.invoke("send-notification-email", {
+          body: { notification_id: notification.id },
+        });
+        if (emailError) console.warn("EarnEd notification email retry failed.", emailError.message);
+      }
+    }
+
     await loadNotifications();
     if (invokeError) {
       console.warn("EarnEd notification generation failed.", invokeError);
