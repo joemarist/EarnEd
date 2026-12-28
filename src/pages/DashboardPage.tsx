@@ -465,84 +465,30 @@ export function DashboardPage() {
         </Card>
       )}
 
-      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <section className="space-y-5" aria-label="Monthly financial overview">
         {summaries.length > 0 ? summaries.map((summary) => (
-          <Card key={summary.currency} className="p-5">
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <p className="text-sm font-medium text-muted">Earned this month · {summary.currency}</p>
-                <p className="mt-2 font-display text-2xl font-bold tracking-tight">{formatMoney(summary.earned, summary.currency)}</p>
-              </div>
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl stat-brand">
-                <CircleDollarSign size={19} />
-              </span>
+          <div key={summary.currency} className="space-y-3">
+            <div className="flex items-center justify-between gap-3 px-1">
+              <div><h2 className="text-sm font-bold">{summary.currency} overview</h2><p className="mt-0.5 text-xs text-muted">This month · {currentMonthClasses.toLocaleString()} classes across selected workplaces</p></div>
+              <span className="rounded-full bg-soft px-3 py-1 text-[11px] font-medium text-muted">Monthly snapshot</span>
             </div>
-            <p className="mt-3 text-xs text-muted">{currentMonthClasses.toLocaleString()} classes logged this month across selected workplaces</p>
-          </Card>
-        )) : (
-          <Card className="p-5 sm:col-span-2 xl:col-span-4">
-            <p className="text-sm text-muted">No income recorded yet. Add your first entry in Daily Log to see your dashboard come to life.</p>
-            <Link to="/app/daily-log" className="mt-3 inline-flex"><Button variant="secondary">Open Daily Log</Button></Link>
-          </Card>
-        )}
-        {summaries.map((summary) => (
-          <Card key={`received-${summary.currency}`} className="p-5">
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <p className="text-sm font-medium text-muted">Received this month · {summary.currency}</p>
-                <p className="mt-2 font-display text-2xl font-bold tracking-tight">{formatMoney(summary.received, summary.currency)}</p>
-              </div>
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl stat-teal">
-                <WalletCards size={19} />
-              </span>
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              <Card className="p-4 sm:p-5"><div className="flex items-start justify-between gap-2"><div><p className="text-xs font-medium text-muted">Earned this month</p><p className="mt-2 font-display text-xl font-bold tracking-tight sm:text-2xl">{formatMoney(summary.earned, summary.currency)}</p></div><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl stat-brand"><CircleDollarSign size={18} /></span></div><p className="mt-2 text-[11px] text-muted">From completed teaching sessions</p></Card>
+              <Card className="p-4 sm:p-5"><div className="flex items-start justify-between gap-2"><div><p className="text-xs font-medium text-muted">Received this month</p><p className="mt-2 font-display text-xl font-bold tracking-tight sm:text-2xl">{formatMoney(summary.received, summary.currency)}</p></div><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl stat-teal"><WalletCards size={18} /></span></div><p className="mt-2 text-[11px] text-muted">Based on recorded payment dates</p></Card>
+              <Card className="p-4 sm:p-5"><div className="flex items-start justify-between gap-2"><div><p className="text-xs font-medium text-muted">Still owed</p><p className="mt-2 font-display text-xl font-bold tracking-tight sm:text-2xl">{formatMoney(summary.outstanding, summary.currency)}</p></div><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl stat-amber"><Clock3 size={18} /></span></div><p className="mt-2 text-[11px] text-muted">Unpaid income from all recorded dates</p></Card>
+              <Card className="p-4 sm:p-5"><div className="flex items-start justify-between gap-2"><div><p className="text-xs font-medium text-muted">Penalty deductions</p><p className="mt-2 font-display text-xl font-bold tracking-tight sm:text-2xl">{formatMoney(summary.deductions, summary.currency)}</p></div><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl stat-amber"><ShieldAlert size={18} /></span></div><Link to="/app/penalties" className="mt-2 inline-flex text-[11px] font-semibold text-brand-dark dark:text-brand">Review penalties</Link></Card>
             </div>
-            <p className="mt-3 text-xs text-muted">Based on the payment dates you recorded</p>
-          </Card>
-        ))}
-        {summaries.map((summary) => (
-          <Card key={`deductions-${summary.currency}`} className="p-5">
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <p className="text-sm font-medium text-muted">Penalty deductions · {summary.currency}</p>
-                <p className="mt-2 font-display text-2xl font-bold tracking-tight">{formatMoney(summary.deductions, summary.currency)}</p>
-              </div>
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl stat-amber">
-                <ShieldAlert size={19} />
-              </span>
-            </div>
-            <Link to="/app/penalties" className="mt-3 inline-flex text-xs font-semibold text-brand-dark dark:text-brand">Review penalties</Link>
-          </Card>
-        ))}
-        {summaries.map((summary) => (
-          <Card key={`owed-${summary.currency}`} className="p-5">
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <p className="text-sm font-medium text-muted">Still owed · {summary.currency}</p>
-                <p className="mt-2 font-display text-2xl font-bold tracking-tight">{formatMoney(summary.outstanding, summary.currency)}</p>
-              </div>
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl stat-amber">
-                <Clock3 size={19} />
-              </span>
-            </div>
-            <p className="mt-3 text-xs text-muted">Unpaid recorded class income, across all dates</p>
-          </Card>
-        ))}
-        <Card className="p-5">
-          <div className="flex items-start justify-between gap-2">
-            <div>
-              <p className="text-sm font-medium text-muted">Classes this month</p>
-              <p className="mt-2 font-display text-2xl font-bold tracking-tight">{currentMonthClasses.toLocaleString()}</p>
-            </div>
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl stat-blue">
-              <CalendarDays size={19} />
-            </span>
           </div>
-          <p className="mt-3 text-xs text-muted">Across selected workplaces</p>
-        </Card>
+        )) : (
+          <Card className="p-5 sm:p-6"><p className="text-sm text-muted">No income recorded yet. Add your first entry in Daily Log to see your dashboard summary.</p><Link to="/app/daily-log" className="mt-3 inline-flex"><Button variant="secondary">Open Daily Log</Button></Link></Card>
+        )}
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Card className="flex items-center justify-between gap-3 p-4"><div><p className="text-xs font-medium text-muted">Classes this month</p><p className="mt-1 text-2xl font-bold tabular-nums">{currentMonthClasses.toLocaleString()}</p><p className="mt-1 text-[11px] text-muted">Across selected workplaces</p></div><span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl stat-blue"><CalendarDays size={19} /></span></Card>
+          <Card className="flex items-center justify-between gap-3 p-4"><div><p className="text-xs font-medium text-muted">Active workplaces</p><p className="mt-1 text-2xl font-bold tabular-nums">{selectedWorkplaces.filter((item) => !item.archived).length}</p><p className="mt-1 text-[11px] text-muted">In the current dashboard filter</p></div><span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl stat-brand"><BookOpen size={19} /></span></Card>
+        </div>
       </section>
 
-
-      <section className="mt-5" aria-labelledby="smart-insights-heading">
+      <section className="mt-7" aria-labelledby="smart-insights-heading">
         <Card className="p-5">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="flex items-start gap-3">
@@ -614,14 +560,14 @@ export function DashboardPage() {
 
       <DashboardAiCoach />
 
-      <section className="mt-5 space-y-5">
+      <section className="mt-7 space-y-5">
         {workplaceIncomeGroups.length > 0 ? workplaceIncomeGroups.map((group) => (
           <Card key={group.currency} className="p-5">
             <div>
               <h2 className="font-bold">Income by workplace · {group.currency}</h2>
               <p className="text-xs text-muted">Monthly income trends for each workplace, based on your saved Daily Logs</p>
             </div>
-            <div className="mt-5 h-72">
+            <div className="mt-7 h-72">
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={group.data} margin={{ top: 12, right: 16, left: 4, bottom: 4 }}>
                   <CartesianGrid vertical={false} stroke="var(--line)" strokeDasharray="3 3" />
@@ -661,7 +607,7 @@ export function DashboardPage() {
         )}
       </section>
 
-      <section className="mt-5 grid gap-5 xl:grid-cols-[1.2fr_.8fr]">
+      <section className="mt-7 grid gap-5 xl:grid-cols-[1.2fr_.8fr]">
         <div className="space-y-5">
           {summaries.filter((summary) => summary.monthly.some((item) => item.earned > 0 || item.received > 0)).map((summary) => (
             <Card key={summary.currency} className="p-5">
@@ -669,7 +615,7 @@ export function DashboardPage() {
                 <h2 className="font-bold">Earned vs. received · {summary.currency}</h2>
                 <p className="text-xs text-muted">Last 6 months, based on class dates and payment dates</p>
               </div>
-              <div className="mt-5 h-64">
+              <div className="mt-7 h-64">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={summary.monthly} barGap={4}>
                     <CartesianGrid vertical={false} stroke="var(--line)" />
@@ -736,13 +682,13 @@ export function DashboardPage() {
           ) : (
             <p className="mt-4 text-sm text-muted">No class income has been recorded for this workplace filter yet.</p>
           )}
-          <Link to="/app/payments" className="mt-5 inline-flex">
+          <Link to="/app/payments" className="mt-7 inline-flex">
             <Button variant="secondary">Review payments</Button>
           </Link>
         </Card>
       </section>
 
-      <section className="mt-5">
+      <section className="mt-7">
         <Card className="overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-3 p-5">
             <div>
